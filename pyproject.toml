@@ -1,0 +1,14 @@
+[project]
+name = "senofo-transkript"
+version = "0.3.0"
+description = "Senofo Transkript – Diktier-Tool (Linux/X11)"
+requires-python = ">=3.10"
+dependencies = ["PySide6-Essentials", "sounddevice", "numpy", "keyring", "pynput", "httpx", "faster-whisper"]
+[project.optional-dependencies]
+test = ["pytest"]
+[project.scripts]
+senofo = "senofo.app:main"
+[tool.setuptools]
+packages = ["senofo"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
