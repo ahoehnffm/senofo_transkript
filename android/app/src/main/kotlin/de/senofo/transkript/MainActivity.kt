@@ -15,6 +15,9 @@ class MainActivity : Activity() {
     private lateinit var ui: Ui
     private lateinit var status: TextView
     private lateinit var iconSwitch: Switch
+    private lateinit var toneEdit: EditText
+    private lateinit var toneBox: LinearLayout
+    private lateinit var toneToggle: Button
     private var pendingPw = ""
     private var guard = false
 
@@ -25,6 +28,15 @@ class MainActivity : Activity() {
         val r = ui.page()
         r.addView(ui.title("Senofo Transkript", "Icon gedrückt halten = aufnehmen, loslassen = einfügen."))
 
+        // Tonfall-Prompt (eingeklappt)
+        toneEdit = ui.edit("Prompt für diesen Tonfall", s.tonePrompt(s.tone)) { s.setTonePrompt(s.tone, it) }.apply { setSingleLine(false); minLines = 3; gravity = android.view.Gravity.TOP }
+        toneBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE
+            addView(toneEdit)
+            addView(ui.button("Auf Standard zurücksetzen") { s.setTonePrompt(s.tone, ""); toneEdit.setText(s.tonePrompt(s.tone)) }) }
+        toneToggle = ui.button("Prompt bearbeiten ▾") {
+            val open = toneBox.visibility != android.view.View.VISIBLE
+            toneBox.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
+            toneToggle.text = if (open) "Prompt ausblenden ▴" else "Prompt bearbeiten ▾" }
         // Status + Start
         status = TextView(this).apply { textSize = 14f; setTextColor(ui.ink); setLineSpacing(0f, 1.3f) }
         iconSwitch = ui.switchRow("Schwebendes Icon aktiv", OverlayService.running) { on -> if (!guard) toggle(on) }
@@ -50,7 +62,8 @@ class MainActivity : Activity() {
         r.addView(ui.card(
             ui.label("Spracherkennung"), ui.spinner(ASR_PROVIDERS, s.asr) { s.asr = it },
             ui.label("Textpolitur (KI)"), ui.spinner(POLISH_PROVIDERS, s.polish) { s.polish = it },
-            ui.label("Tonfall"), ui.spinner(TONES.keys.toList(), s.tone) { s.tone = it },
+            ui.label("Tonfall"), ui.spinner(TONES.keys.toList(), s.tone) { s.tone = it; toneEdit.setText(s.tonePrompt(it)) },
+            toneToggle, toneBox,
             ui.label("Sprache (de, en … leer = automatisch)"), ui.edit("de", s.language) { s.language = it.trim() },
             ui.label("Wörterbuch"), ui.hint("Schreibweisen, durch Komma getrennt"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { s.dictionary = it }))
 

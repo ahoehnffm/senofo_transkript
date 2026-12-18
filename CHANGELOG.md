@@ -1,5 +1,8 @@
 # Änderungen
 
+## Android 0.2.1
+- Tonfall-Prompt einsehen und ändern (eingeklappt), pro Tonfall speicherbar, Zurücksetzen auf Standard.
+
 ## Android 0.2.0
 - Schwebendes Diktier-Icon, Aufnahme beim Halten, Einfügen per Bedienungshilfe/Eingabeverbindung (auch WebViews).
 - Anbieter ElevenLabs/Mistral (Erkennung), Mistral/Claude (Politur), Verbindungstest mit Klartext-Fehlern.
