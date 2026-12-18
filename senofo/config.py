@@ -63,6 +63,9 @@ class Config:
                         setattr(c, k, v)
             except (OSError, ValueError):
                 pass
+        c.tones = {**{k: v for k, v in DEFAULT_TONES.items() if k not in c.tones}, **c.tones}  # Standard-Tonfälle bleiben erhalten
+        if c.tone not in c.tones:
+            c.tone = "neutral"
         return c
 
     def save(self, path=None):

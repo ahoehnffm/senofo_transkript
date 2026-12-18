@@ -1,5 +1,8 @@
 # Änderungen
 
+## Linux 0.5.0
+- Eigene Tonfälle anlegen, umbenennen, bearbeiten und löschen (Einstellungen > Tonfall). Prompt eingeklappt. Mitgelieferte Tonfälle bleiben erhalten und sind zurücksetzbar.
+
 ## Android 0.2.1
 - Tonfall-Prompt einsehen und ändern (eingeklappt), pro Tonfall speicherbar, Zurücksetzen auf Standard.
 
