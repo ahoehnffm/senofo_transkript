@@ -223,6 +223,7 @@ def test_cloud_sync_and_claim(tmp_path, monkeypatch):
     def req(method, url, **kw):
         if "grant_type=password" in url: return FakeResp(js={"access_token": "T", "refresh_token": "R", "expires_in": 3600, "user": {"id": "U1", "email": "a@b.c"}})
         if method == "POST" and "senofo_usage_events" in url: sent.extend(kw["json"]); return FakeResp(code=201)
+        if "senofo_tones" in url: return FakeResp(js=[]) if method == "GET" else FakeResp(code=201)
         if method == "GET": return FakeResp(js=remote)
         raise AssertionError(url)
     monkeypatch.setattr(httpx, "request", req)
@@ -279,3 +280,47 @@ def test_tones_custom_crud(tmp_path, monkeypatch):
 def test_load_keeps_custom_and_restores_defaults(tmp_path):
     f = tmp_path / "c.json"; c = Config(); c.tones = {"x": "y", "neutral": "mein"}; c.save(f)
     l = Config.load(f); assert l.tones["x"] == "y" and l.tones["neutral"] == "mein" and "formell" in l.tones
+
+# --- Tonfall-Sync
+from senofo import tonesync as TS
+
+def _iso(ms): return TS._iso(ms)
+
+def test_tones_edit_marks_dirty():
+    c = Config(); c.account_uid = "u"; c.tones_uid = "u"
+    orig = dict(c.tones); w = dict(orig); w["mein"] = "x"; w["neutral"] = "anders"; del w["locker"]
+    TS.apply_edit(c, orig, w)
+    m = c.tones_meta
+    assert m["mein"]["dirty"] and not m["mein"]["deleted"]
+    assert m["neutral"]["dirty"] and not m["neutral"]["deleted"] and c.tones["neutral"] == "anders"
+    assert m["locker"]["deleted"] and c.tones["locker"] == C.DEFAULT_TONES["locker"]   # Standard kommt zurück
+    w2 = dict(c.tones); w2["neutral"] = C.DEFAULT_TONES["neutral"]
+    TS.apply_edit(c, dict(c.tones), w2)
+    assert c.tones_meta["neutral"]["deleted"]       # Zurücksetzen = Tombstone
+
+def test_tones_merge_lww_and_tombstone():
+    c = Config(); c.tones["a"] = "lokal"; c.tones_meta = {"a": {"t": 2000, "deleted": False, "dirty": True}}
+    rows = [{"name": "a", "prompt": "alt", "deleted": False, "updated_at": _iso(1000)},
+            {"name": "b", "prompt": "neu", "deleted": False, "updated_at": _iso(3000)},
+            {"name": "neutral", "prompt": "ov", "deleted": False, "updated_at": _iso(3000)}]
+    assert TS.merge(c, rows)
+    assert c.tones["a"] == "lokal" and c.tones_meta["a"]["dirty"]          # lokal neuer
+    assert c.tones["b"] == "neu" and c.tones["neutral"] == "ov"
+    TS.merge(c, [{"name": "b", "prompt": "", "deleted": True, "updated_at": _iso(4000)},
+                 {"name": "neutral", "prompt": "", "deleted": True, "updated_at": _iso(4000)}])
+    assert "b" not in c.tones and c.tones["neutral"] == C.DEFAULT_TONES["neutral"]
+
+def test_tones_sync_roundtrip(monkeypatch, tmp_path):
+    monkeypatch.setattr(C, "CONF_FILE", tmp_path / "c.json")
+    c = Config(); c.account_uid = "u"; c.tones["mein"] = "p"
+    sent = []
+    class FakeCloud:
+        cfg = c
+        def _ensure(s): pass
+        def _h(s): return {}
+        def _req(s, m, path, **kw):
+            if m == "GET": return FakeResp(js=[{"name": "fern", "prompt": "f", "deleted": False, "updated_at": _iso(5000)}])
+            sent.append(kw["json"]); return FakeResp()
+    assert TS.sync(FakeCloud())
+    assert c.tones["fern"] == "f"
+    assert [x["name"] for x in sent[0]] == ["mein"] and not c.tones_meta["mein"]["dirty"]

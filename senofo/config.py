@@ -37,6 +37,8 @@ class Config:
         "elevenlabs": "scribe_v1", "mistral": "voxtral-mini-latest"})
     tone: str = "neutral"
     tones: dict = field(default_factory=lambda: dict(DEFAULT_TONES))
+    tones_meta: dict = field(default_factory=dict)   # Sync-Zustand je Tonfall (siehe tonesync.py)
+    tones_uid: str = ""
     local_only: bool = False                   # F20
     dictionary: list = field(default_factory=list)  # F10
     overlay: bool = True

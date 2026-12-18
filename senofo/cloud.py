@@ -3,7 +3,7 @@ Passwort wird nie gespeichert; nur das Refresh-Token (Schlüsselbund bzw. 0600-D
 import time, json
 from datetime import datetime, timezone
 import httpx
-from . import config as C, stats
+from . import config as C, stats, tonesync
 
 class CloudError(Exception):
     pass
@@ -22,7 +22,7 @@ def _msg(r):
 
 class Cloud:
     def __init__(self, cfg):
-        self.cfg = cfg; self.token = None; self.exp = 0
+        self.cfg = cfg; self.token = None; self.exp = 0; self.on_tones_changed = None
 
     @property
     def base(self): return self.cfg.supabase_url.rstrip("/")
@@ -77,9 +77,17 @@ class Cloud:
         j = self._req("POST", "/auth/v1/token?grant_type=refresh_token", headers=self._h(False), json={"refresh_token": rt}).json()
         self._session(j)
 
+    def sync_tones(self):
+        """Tonfälle abgleichen; True, wenn lokal etwas geändert wurde."""
+        return tonesync.sync(self)
+
     def sync(self, path=None):
         """Hochladen (ausstehende) und Herunterladen (andere Geräte). Gibt (hoch, runter) zurück."""
         self._ensure(); uid = self.cfg.account_uid; up = 0
+        try:
+            if tonesync.due(self.cfg) and self.sync_tones() and self.on_tones_changed: self.on_tones_changed()
+        except CloudError:
+            pass      # offline o. Ä.: Tonfälle bleiben lokal "dirty" und gehen beim nächsten Sync hoch
         while True:
             rows = stats.unsynced(path, 200, uid)
             if not rows: break
