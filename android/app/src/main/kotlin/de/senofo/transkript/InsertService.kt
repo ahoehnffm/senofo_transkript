@@ -36,14 +36,14 @@ class InsertService : AccessibilityService() {
     /** Ab Android 13: Text direkt über die Eingabeverbindung der Tastatur einfügen (klappt auch in WebViews). */
     @Volatile private var imeObj: Any? = null
     @androidx.annotation.RequiresApi(33)
-    override fun onCreateInputMethod(): InputMethod {
-        val m = object : InputMethod(this) {}
+    override fun onCreateInputMethod(): AccessibilityService.InputMethod {
+        val m = object : AccessibilityService.InputMethod(this) {}
         imeObj = m; return m
     }
     @android.annotation.SuppressLint("NewApi")
     private fun commitViaIme(text: String, t: StringBuilder): Boolean {
         if (android.os.Build.VERSION.SDK_INT < 33) return false
-        val ic = (imeObj as? InputMethod)?.currentInputConnection
+        val ic = (imeObj as? AccessibilityService.InputMethod)?.currentInputConnection
         if (ic == null) { t.append("IME-Verbindung=keine; "); return false }
         val ok = ic.commitText(text, 1, null)
         t.append("IME commitText=${if (ok) "ok" else "nein"}; ")
