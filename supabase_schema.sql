@@ -20,3 +20,14 @@ create table if not exists public.senofo_tones (
 alter table public.senofo_tones enable row level security;
 -- Policies select/insert/update/delete: nur user_id = auth.uid() (Rolle authenticated).
 -- Trigger senofo_tones_lww: Update mit updated_at <= bestehendem Wert wird still ignoriert (last-write-wins).
+
+-- Wörterbuch-Sync (Migration senofo_dict, bereits angewendet). Eine Zeile je Wort; deleted=true = gelöscht (Tombstone).
+create table if not exists public.senofo_dict (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  word text not null check (char_length(word) between 1 and 100),
+  deleted boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, word));
+alter table public.senofo_dict enable row level security;
+-- Policies select/insert/update/delete: nur user_id = auth.uid() (Rolle authenticated).
+-- Trigger senofo_dict_lww: Update mit updated_at <= bestehendem Wert wird still ignoriert (last-write-wins).

@@ -3,7 +3,7 @@ Passwort wird nie gespeichert; nur das Refresh-Token (Schlüsselbund bzw. 0600-D
 import time, json
 from datetime import datetime, timezone
 import httpx
-from . import config as C, stats, tonesync
+from . import config as C, stats, tonesync, dictsync
 
 class CloudError(Exception):
     pass
@@ -88,6 +88,10 @@ class Cloud:
             if tonesync.due(self.cfg) and self.sync_tones() and self.on_tones_changed: self.on_tones_changed()
         except CloudError:
             pass      # offline o. Ä.: Tonfälle bleiben lokal "dirty" und gehen beim nächsten Sync hoch
+        try:
+            if dictsync.due(self.cfg) and dictsync.sync(self) and self.on_tones_changed: self.on_tones_changed()
+        except CloudError:
+            pass
         while True:
             rows = stats.unsynced(path, 200, uid)
             if not rows: break

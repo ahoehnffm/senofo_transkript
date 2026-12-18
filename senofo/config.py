@@ -41,6 +41,8 @@ class Config:
     tones_uid: str = ""
     local_only: bool = False                   # F20
     dictionary: list = field(default_factory=list)  # F10
+    dict_meta: dict = field(default_factory=dict)   # Sync-Zustand je Wort (siehe dictsync.py)
+    dict_uid: str = ""
     overlay: bool = True
     overlay_pos: str = "bottom"                # bottom | top | corner
     sounds: bool = True
