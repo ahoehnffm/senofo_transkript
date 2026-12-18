@@ -43,6 +43,9 @@ class Settings(val ctx: Context) {
     var colorRec: Int get() = p.getInt("c_rec", 0xFFE11D48.toInt()); set(v) = p.edit().putInt("c_rec", v).apply()
     var colorBusy: Int get() = p.getInt("c_busy", 0xFFF59E0B.toInt()); set(v) = p.edit().putInt("c_busy", v).apply()
     var colorDone: Int get() = p.getInt("c_done", 0xFF16A34A.toInt()); set(v) = p.edit().putInt("c_done", v).apply()
+    /** Eigener Prompt je Tonfall (leer = Standard). */
+    fun tonePrompt(t: String): String = p.getString("tp_$t", null)?.takeIf { it.isNotBlank() } ?: TONES[t] ?: TONES.getValue("neutral")
+    fun setTonePrompt(t: String, v: String) { if (v.isBlank() || v == TONES[t]) p.edit().remove("tp_$t").apply() else p.edit().putString("tp_$t", v).apply() }
     var vibrate: Boolean get() = p.getBoolean("vib", true); set(v) = p.edit().putBoolean("vib", v).apply()
 
     fun key(provider: String): String = (keys.getString(provider, "") ?: "").filter { it.code in 33..126 }
