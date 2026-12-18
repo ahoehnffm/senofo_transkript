@@ -46,9 +46,8 @@ class InsertService : AccessibilityService() {
         if (android.os.Build.VERSION.SDK_INT < 33) return false
         val ic = (imeObj as? InputMethod)?.currentInputConnection
         if (ic == null) { t.append("IME-Verbindung=keine; "); return false }
-        val ok = ic.commitText(text, 1, null)
-        t.append("IME commitText=${if (ok) "ok" else "nein"}; ")
-        return ok
+        return try { ic.commitText(text, 1, null); t.append("IME commitText gesendet; "); true }
+        catch (e: Exception) { t.append("IME-Fehler ${e.javaClass.simpleName}; "); false }
     }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
     override fun onUnbind(intent: android.content.Intent?): Boolean { if (instance === this) instance = null; return super.onUnbind(intent) }
