@@ -89,6 +89,12 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; setSingleLine()
             addTextChangedListener(watch { if (it.isNotBlank()) s.setKey(p, it) })
         })
+        root.addView(label("Verbindung testen (Ergebnis erscheint hier)"))
+        val res = TextView(this).apply { setTextIsSelectable(true) }
+        for (p in KEY_PROVIDERS) root.addView(button("$p testen") {
+            res.text = "teste $p …"
+            Thread { val r = Providers.test(s, p); runOnUiThread { res.text = r } }.start() })
+        root.addView(res)
         setContentView(ScrollView(this).apply { addView(root) })
     }
 

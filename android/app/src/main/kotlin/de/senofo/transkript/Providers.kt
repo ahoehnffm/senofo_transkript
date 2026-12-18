@@ -18,15 +18,20 @@ private fun send(url: String, headers: Map<String, String>, ctype: String, body:
         val code = c.responseCode
         val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
         when {
-            code == 401 || code == 403 -> throw ProviderError("API-Key abgelehnt.")
+            code == 401 || code == 403 -> throw ProviderError("API-Key abgelehnt ($code): ${apiMsg(text)}")
             code == 429 -> throw ProviderError("Limit erreicht (429).")
-            code >= 400 -> throw ProviderError("Anbieterfehler $code: ${text.take(150)}")
+            code >= 400 -> throw ProviderError("Anbieterfehler $code: ${apiMsg(text)}")
         }
         return text
     } catch (e: java.io.IOException) {
         throw ProviderError("Netzwerkfehler: ${e.javaClass.simpleName}")
     } finally { c.disconnect() }
 }
+
+private fun apiMsg(b: String): String = try {
+    val j = JSONObject(b); val e = j.opt("error")
+    (if (e is JSONObject) e.optString("message") else j.optString("message", j.optString("detail", b))).ifEmpty { b }.take(200)
+} catch (_: Exception) { b.take(200) }
 
 private fun multipart(fields: Map<String, String>, fileName: String, file: ByteArray): Pair<String, ByteArray> {
     val b = "----senofo${System.nanoTime()}"
@@ -39,6 +44,18 @@ private fun multipart(fields: Map<String, String>, fileName: String, file: ByteA
 }
 
 object Providers {
+    /** Verbindungstest mit Mini-Anfrage; liefert Klartext-Ergebnis. */
+    fun test(s: Settings, provider: String): String = try {
+        when (provider) {
+            "claude" -> polish(s, "Hallo", "claude")
+            "mistral" -> polish(s, "Hallo", "mistral")
+            else -> { val c = java.net.URL("https://api.elevenlabs.io/v1/models").openConnection() as java.net.HttpURLConnection
+                c.setRequestProperty("xi-api-key", needKey(s, "elevenlabs")); c.connectTimeout = 15000
+                if (c.responseCode >= 400) throw ProviderError("Fehler ${c.responseCode}: " + apiMsg(c.errorStream?.bufferedReader()?.readText() ?: "")) }
+        }
+        "✓ $provider: OK"
+    } catch (e: ProviderError) { "✗ $provider: ${e.message}" } catch (e: Exception) { "✗ $provider: ${e.javaClass.simpleName}" }
+
     private fun needKey(s: Settings, p: String): String =
         s.key(p).ifEmpty { throw ProviderError("Kein API-Key für $p hinterlegt.") }
 
@@ -76,9 +93,9 @@ object Providers {
         return r
     }
 
-    fun polish(s: Settings, text: String): String {
+    fun polish(s: Settings, text: String, provider: String = s.polish): String {
         val json = "application/json"
-        return when (s.polish) {
+        return when (provider) {
             "mistral" -> {
                 val body = JSONObject().put("model", "mistral-small-latest").put("temperature", 0.2)
                     .put("messages", org.json.JSONArray()
@@ -92,7 +109,7 @@ object Providers {
                 val body = JSONObject().put("model", "claude-haiku-5-5").put("max_tokens", 2048).put("system", prompt(s))
                     .put("messages", org.json.JSONArray().put(JSONObject().put("role", "user").put("content", text)))
                 val j = JSONObject(send("https://api.anthropic.com/v1/messages",
-                    mapOf("x-api-key" to needKey(s, "claude"), "anthropic-version" to "2023-06-01"), json,
+                    mapOf("x-api-key" to needKey(s, "claude"), "accept" to "application/json", "anthropic-version" to "2023-06-01"), json,
                     body.toString().toByteArray()))
                 val arr = j.getJSONArray("content")
                 (0 until arr.length()).joinToString("") { arr.getJSONObject(it).optString("text") }.trim()

@@ -18,7 +18,7 @@ val POLISH_PROVIDERS = listOf("none", "mistral", "claude")
 val KEY_PROVIDERS = listOf("elevenlabs", "mistral", "claude")
 
 /** Einstellungen (SharedPreferences) + API-Keys (verschlüsselt, Android Keystore). */
-class Settings(ctx: Context) {
+class Settings(val ctx: Context) {
     val p: SharedPreferences = ctx.getSharedPreferences("senofo", Context.MODE_PRIVATE)
     private val keys: SharedPreferences = try {
         val mk = MasterKey.Builder(ctx).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
@@ -38,6 +38,6 @@ class Settings(ctx: Context) {
     var dictionary: String get() = p.getString("dict", "")!!; set(v) = p.edit().putString("dict", v).apply()
     var vibrate: Boolean get() = p.getBoolean("vib", true); set(v) = p.edit().putBoolean("vib", v).apply()
 
-    fun key(provider: String): String = keys.getString(provider, "") ?: ""
-    fun setKey(provider: String, v: String) = keys.edit().putString(provider, v.trim()).apply()
+    fun key(provider: String): String = (keys.getString(provider, "") ?: "").filter { it.code in 33..126 }
+    fun setKey(provider: String, v: String) = keys.edit().putString(provider, v.filter { it.code in 33..126 }).apply()
 }
