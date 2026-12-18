@@ -1,0 +1,13 @@
+# Änderungen
+
+## Android 0.2.0
+- Schwebendes Diktier-Icon, Aufnahme beim Halten, Einfügen per Bedienungshilfe/Eingabeverbindung (auch WebViews).
+- Anbieter ElevenLabs/Mistral (Erkennung), Mistral/Claude (Politur), Verbindungstest mit Klartext-Fehlern.
+- Konto + gemeinsame Statistik mit der Desktop-App; Statistik-Ansicht.
+- Modernes Design (Karten, hell/dunkel), frei wählbare Icon-Farben, verschlüsselte Sicherung, fester Signing-Key, CI-Build + Release `android-latest`.
+
+## Linux 0.4.0
+- Update-Funktion (Tray, automatische Prüfung).
+
+## Linux 0.3.x
+- Konto, Statistik, Whisper-Standard `base`.

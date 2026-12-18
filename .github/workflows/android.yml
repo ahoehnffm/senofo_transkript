@@ -38,4 +38,4 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk senofo-transkript.apk
           gh release delete android-latest --cleanup-tag -y --repo "$GITHUB_REPOSITORY" || true
           gh release create android-latest senofo-transkript.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Android-Build (${GITHUB_SHA::7})" --notes "Automatischer Debug-Build" --repo "$GITHUB_REPOSITORY"
+            --title "Android-Build (${GITHUB_SHA::7})" --notes "Automatischer Build, siehe CHANGELOG.md. Update direkt über die vorhandene App installierbar." --repo "$GITHUB_REPOSITORY"

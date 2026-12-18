@@ -29,3 +29,6 @@ Ohne Konto zählt nur dieses Gerät, offline. Beim Anmelden werden bisher anonym
 
 ## Updates
 Tray → „Nach Updates suchen …“ oder automatisch (Einstellungen → Updates: nie/täglich/wöchentlich/monatlich, Standard wöchentlich). Es wird nur die Versionsnummer im GitHub-Repo abgefragt. Bei privatem Repo in den Einstellungen einen GitHub-Token (nur Leserecht) eintragen. Installation per pip in die App-venv; Einstellungen und Keys bleiben erhalten.
+
+## Android
+Eigene App im Ordner [`android/`](android/README.md) (APK: Release `android-latest`). Änderungen: [CHANGELOG.md](CHANGELOG.md).
