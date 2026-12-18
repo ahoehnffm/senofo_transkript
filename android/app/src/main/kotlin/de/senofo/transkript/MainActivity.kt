@@ -112,7 +112,7 @@ class MainActivity : Activity() {
             ui.spinner(UPDATE_INTERVALS.values.toList(), UPDATE_INTERVALS.getValue(s.updInterval)) { v -> s.updInterval = UPDATE_INTERVALS.entries.first { it.value == v }.key; Updater.schedule(this, s) },
             ui.hint("Es wird nur die Versionsnummer abgefragt. Zum Installieren muss Android einmalig \"Aus dieser Quelle installieren\" für diese App erlauben.")))
         Updater.schedule(this, s)
-        if (Updater.dueNow(s)) Thread { try { Updater.check(this, s) } catch (_: Exception) {}; runOnUiThread { showUpd() } }.start()
+        if (try { Updater.dueNow(s) } catch (_: Throwable) { false }) Thread { try { Updater.check(this, s) } catch (_: Exception) {}; runOnUiThread { showUpd() } }.start()
 
         r.addView(ui.section("Konto & Statistik"))
         r.addView(ui.card(

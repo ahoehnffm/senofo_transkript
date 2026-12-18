@@ -51,7 +51,8 @@ object Updater {
 
     fun intervalMs(k: String) = when (k) { "daily" -> 86400000L; "weekly" -> 7 * 86400000L; "monthly" -> 30 * 86400000L; else -> 0L }
 
-    fun schedule(c: Context, s: Settings) {
+    fun schedule(c: Context, s: Settings) { try { scheduleUnsafe(c, s) } catch (e: Throwable) { RunLog.add("Update-Planung fehlgeschlagen: ${e.javaClass.simpleName}") } }
+    private fun scheduleUnsafe(c: Context, s: Settings) {
         val js = c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
         val ms = intervalMs(s.updInterval)
         if (ms == 0L) { js.cancel(77); return }
