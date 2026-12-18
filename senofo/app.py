@@ -30,7 +30,7 @@ class Bridge(QObject):          # Thread -> UI
     upd = Signal(object, bool, str)   # neue Version | None, manuell, Fehlertext
     upd_done = Signal(bool, str)
     press = Signal(str); release = Signal(str); level = Signal(float)
-    result = Signal(object, bool); fail = Signal(str)
+    result = Signal(object, bool); fail = Signal(str); tones = Signal()
 
 class App:
     def __init__(self, cfg=None):
@@ -48,6 +48,7 @@ class App:
         self.b.press.connect(self.on_press); self.b.release.connect(self.on_release)
         self.b.level.connect(self.overlay.set_level)
         self.b.result.connect(self.on_result); self.b.fail.connect(self.on_fail)
+        self.b.tones.connect(self._menu); self.cloud.on_tones_changed = self.b.tones.emit
         self.hk = HotkeyManager(lambda n: self.b.press.emit(n), lambda n: self.b.release.emit(n))
         self._bind()
         self.tray = QSystemTrayIcon(dot_icon(ICONS["ready"])); self.tray.setToolTip(f"Senofo Transkript v{__version__}"); self._menu(); self.tray.show()
@@ -55,6 +56,7 @@ class App:
         self.upd_busy = False
         self._upd_timer = QTimer(); self._upd_timer.timeout.connect(self.auto_update_check)
         self._upd_timer.start(6 * 3600 * 1000); QTimer.singleShot(45000, self.auto_update_check)
+        QTimer.singleShot(5000, self._bg_sync)
         if self.cfg.first_run:
             QTimer.singleShot(300, self.open_settings)
 
@@ -190,7 +192,7 @@ class App:
 
     def reload(self):
         log.info("Einstellungen gespeichert: config=%s erkennung=%s politur=%s", CONF_FILE, self.cfg.asr_provider, self.cfg.polish_provider)
-        theme.apply(self.qt, self.cfg); self.pipe.reload(self.cfg); self._bind(); self._menu()
+        theme.apply(self.qt, self.cfg); self.pipe.reload(self.cfg); self._bind(); self._menu(); self._bg_sync()
 
     def _bg_sync(self):
         if not self.cloud.logged_in(): return

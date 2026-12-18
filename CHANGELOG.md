@@ -9,6 +9,12 @@
 ## Android 0.3.0
 - Update-Funktion: "Nach Updates suchen", automatische Prüfung (nie/täglich/wöchentlich/monatlich), Installation per Button. Nur Versionsabfrage gegen das Release `android-latest`.
 
+## Linux 0.6.0
+- Tonfälle (eigene, geänderte, gelöschte) werden pro Konto geräteübergreifend synchronisiert (Tabelle senofo_tones, last-write-wins, offline-tauglich). Schnittstelle: TONE_SYNC.md.
+
+## Linux 0.5.0
+- Eigene Tonfälle anlegen, umbenennen, bearbeiten und löschen (Einstellungen > Tonfall). Prompt eingeklappt. Mitgelieferte Tonfälle bleiben erhalten und sind zurücksetzbar.
+
 ## Android 0.2.1
 - Tonfall-Prompt einsehen und ändern (eingeklappt), pro Tonfall speicherbar, Zurücksetzen auf Standard.
 

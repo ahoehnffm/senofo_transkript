@@ -116,21 +116,74 @@ class SettingsDialog(QDialog):
         return self._wrap(c1, c2, c3)
 
     def _tones(self):
-        c, l = card("Tonfall-Profile", "Profil wählen, Prompt anpassen. Neues Profil: Namen eintippen und Speichern.")
-        self.tone_cur = self._combo([(k, k) for k in self.cfg.tones], self.cfg.tone)
-        self.tone_name = QLineEdit(self.cfg.tone)
-        self.tone_text = QPlainTextEdit(self.cfg.tones.get(self.cfg.tone, ""))
-        self._tones_work = dict(self.cfg.tones); self._shown = self.cfg.tone
+        c, l = card("Tonfälle", "Wähle den aktiven Tonfall oder lege eigene an. Mitgelieferte Tonfälle lassen sich anpassen und zurücksetzen, eigene umbenennen und löschen.")
+        self._tones_work = dict(self.cfg.tones); self._tones_orig = dict(self.cfg.tones); self._shown = self.cfg.tone if self.cfg.tone in self._tones_work else next(iter(self._tones_work), "")
+        self.tone_cur = QComboBox(); self._fill_tones()
         self.tone_cur.currentIndexChanged.connect(self._tone_switch)
-        l.addWidget(QLabel("Aktives Profil")); l.addWidget(self.tone_cur)
-        l.addWidget(QLabel("Name")); l.addWidget(self.tone_name)
-        l.addWidget(QLabel("Anweisung")); l.addWidget(self.tone_text)
+        self.tone_name = QLineEdit(self._shown)
+        self.tone_text = QPlainTextEdit(self._tones_work.get(self._shown, "")); self.tone_text.setVisible(False)
+        self.tone_btn_new = QPushButton("Neu"); self.tone_btn_new.clicked.connect(self._tone_new)
+        self.tone_btn_del = QPushButton(); self.tone_btn_del.clicked.connect(self._tone_del)
+        self.tone_btn_edit = QPushButton("Prompt bearbeiten ▸"); self.tone_btn_edit.setCheckable(True)
+        self.tone_btn_edit.toggled.connect(self._tone_toggle)
+        row = QHBoxLayout(); row.addWidget(self.tone_cur, 1); row.addWidget(self.tone_btn_new); row.addWidget(self.tone_btn_del)
+        l.addWidget(QLabel("Aktiver Tonfall")); l.addLayout(row)
+        self.tone_name_lbl = QLabel("Name"); l.addWidget(self.tone_name_lbl); l.addWidget(self.tone_name)
+        l.addWidget(self.tone_btn_edit); l.addWidget(self.tone_text)
+        self._tone_refresh()
         return self._wrap(c)
 
+    def _fill_tones(self):
+        self.tone_cur.blockSignals(True); self.tone_cur.clear()
+        for k in self._tones_work:
+            self.tone_cur.addItem(k if k not in C.DEFAULT_TONES else k + "  (Standard)", k)
+        self.tone_cur.setCurrentIndex(max(self.tone_cur.findData(self._shown), 0)); self.tone_cur.blockSignals(False)
+
+    def _tone_refresh(self):
+        k = self._shown; default = k in C.DEFAULT_TONES
+        self.tone_name.setText(k); self.tone_name.setVisible(not default); self.tone_name_lbl.setVisible(not default)
+        self.tone_text.setPlainText(self._tones_work.get(k, ""))
+        self.tone_btn_del.setText("Zurücksetzen" if default else "Löschen")
+        self.tone_btn_del.setEnabled(bool(k) and (not default or self._tones_work.get(k) != C.DEFAULT_TONES[k]))
+
+    def _tone_toggle(self, on):
+        self.tone_text.setVisible(on); self.tone_btn_edit.setText("Prompt bearbeiten " + ("▾" if on else "▸"))
+
+    def _tone_commit(self):
+        """Übernimmt Name und Prompt des angezeigten Tonfalls in die Arbeitskopie."""
+        k = self._shown
+        if k not in self._tones_work:
+            return
+        new = self.tone_name.text().strip() if k not in C.DEFAULT_TONES else k
+        text = self.tone_text.toPlainText()
+        if new and new != k and new not in self._tones_work:
+            self._tones_work = {(new if n == k else n): (text if n == k else v) for n, v in self._tones_work.items()}
+            self._shown = new
+        else:
+            self._tones_work[k] = text
+
     def _tone_switch(self):
-        self._tones_work[self._shown] = self.tone_text.toPlainText()
-        k = self._shown = self.tone_cur.currentData()
-        self.tone_name.setText(k); self.tone_text.setPlainText(self._tones_work.get(k, ""))
+        self._tone_commit()
+        self._shown = self.tone_cur.currentData() or self._shown
+        self._fill_tones(); self._tone_refresh()
+
+    def _tone_new(self):
+        self._tone_commit()
+        n, i = "Neuer Tonfall", 2
+        while n in self._tones_work:
+            n = f"Neuer Tonfall {i}"; i += 1
+        self._tones_work[n] = ""; self._shown = n
+        self._fill_tones(); self._tone_refresh(); self.tone_btn_edit.setChecked(True)
+        self.tone_name.setFocus(); self.tone_name.selectAll()
+
+    def _tone_del(self):
+        k = self._shown
+        if k in C.DEFAULT_TONES:
+            self._tones_work[k] = C.DEFAULT_TONES[k]
+        else:
+            self._tones_work.pop(k, None)
+            self._shown = next(iter(self._tones_work), "neutral")
+        self._fill_tones(); self._tone_refresh()
 
     def _dict(self):
         c, l = card("Eigenes Wörterbuch", "Ein Begriff pro Zeile (Namen, Fachwörter). Hilft Erkennung und KI.")
@@ -174,9 +227,10 @@ class SettingsDialog(QDialog):
         c.polish_provider = self.pol.currentData(); c.local_only = self.local_only.isChecked()
         c.polish_models = {"mistral": self.pmodel_m.text().strip() or "mistral-small-latest",
                            "claude": self.pmodel_c.text().strip() or "claude-haiku-5-5"}
-        name = self.tone_name.text().strip() or self._shown
-        self._tones_work[name] = self.tone_text.toPlainText()
-        c.tones = self._tones_work; c.tone = name
+        self._tone_commit()
+        from . import tonesync
+        tonesync.apply_edit(c, self._tones_orig, self._tones_work or dict(C.DEFAULT_TONES))
+        c.tone = self._shown if self._shown in c.tones else next(iter(c.tones))
         c.dictionary = [x.strip() for x in self.dict_edit.toPlainText().splitlines() if x.strip()]
         for p in self.key_edits:
             self._store_key(p)

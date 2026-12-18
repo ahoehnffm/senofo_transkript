@@ -8,7 +8,7 @@ Erste Erkennung lädt das Whisper-Modell (base, ~140 MB; "small" ist auf schwach
 
 ## Funktionen (Pflichtenheft Phase 1, Linux)
 F1–F3, F4 lokal faster-whisper (base, int8, de, VAD), F5/F21/F23 ElevenLabs Scribe / Mistral Voxtral wählbar mit lokalem Ausweichen,
-F6/F7 Politur per Mistral oder Claude mit Tonfall-Profilen (eigene Profile), F8 Rohtext-Hotkey, F9 Einfügen via Zwischenablage + Strg+V
+F6/F7 Politur per Mistral oder Claude mit Tonfällen (eigene anlegen, bearbeiten, löschen; Standard-Tonfälle zurücksetzbar), F8 Rohtext-Hotkey, F9 Einfügen via Zwischenablage + Strg+V
 (Terminals: Strg+Umschalt+V, alter Inhalt wird wiederhergestellt), F10 Wörterbuch, F12 lokaler Verlauf, F13/F22 Einstellungen + Key-Test,
 F19 Ergebnis landet bei Fehler in der Zwischenablage, F20 „Nur lokal“, F26–F31 modernes Design (hell/dunkel), Overlay mit Pegel und Zeit, Tray mit Menü, Töne.
 
