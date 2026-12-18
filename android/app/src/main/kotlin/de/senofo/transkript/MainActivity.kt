@@ -26,7 +26,7 @@ class MainActivity : Activity() {
         r.addView(ui.title("Senofo Transkript", "Icon gedrückt halten = aufnehmen, loslassen = einfügen."))
 
         // Status + Start
-        status = TextView(this).apply { textSize = 14f; setTextColor(ui.text); setLineSpacing(0f, 1.3f) }
+        status = TextView(this).apply { textSize = 14f; setTextColor(ui.ink); setLineSpacing(0f, 1.3f) }
         iconSwitch = ui.switchRow("Schwebendes Icon aktiv", OverlayService.running) { on -> if (!guard) toggle(on) }
         r.addView(ui.card(status, iconSwitch))
 

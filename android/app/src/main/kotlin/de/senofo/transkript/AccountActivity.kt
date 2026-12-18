@@ -23,7 +23,7 @@ class AccountActivity : Activity() {
     private fun build() {
         box.removeAllViews()
         box.addView(ui.title("Konto", "Optional. Mit Konto wird die Statistik (nur Zahlen, keine Texte) über Desktop und Handy zusammengeführt."))
-        info = TextView(this).apply { setPadding(0, ui.dp(10), 0, 0); setTextColor(ui.text); textSize = 14f }
+        info = TextView(this).apply { setPadding(0, ui.dp(10), 0, 0); setTextColor(ui.ink); textSize = 14f }
         if (cloud.loggedIn) {
             box.addView(ui.card(ui.label("Angemeldet als ${s.email}"),
                 ui.button("Jetzt synchronisieren", true) { run { val (u, d) = cloud.sync(); "Synchronisiert ($u hochgeladen, $d geprüft)." } },
