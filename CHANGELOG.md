@@ -1,5 +1,8 @@
 # Änderungen
 
+## Android 0.6.1 / Desktop 0.7.1
+- Fix Wörterbuch-Sync: Ein beim Sync neu geladenes Wörterbuch wurde vom noch offenen (veralteten) Eingabefeld bzw. Einstellungsdialog überschrieben und löschte dadurch Wörter. Android zeigt gesyncte Wörter jetzt sofort an und schreibt nur bei echter Eingabe; Desktop speichert nur echte Änderungen.
+
 ## Android 0.6.0 / Desktop 0.7.0
 - Wörterbuch wird mit dem Konto geräteübergreifend synchronisiert (Tabelle senofo_dict, ein Wort pro Zeile, Last-write-wins, Tombstones, offline-tauglich). Siehe DICT_SYNC.md.
 

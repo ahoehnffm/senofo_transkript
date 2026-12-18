@@ -126,7 +126,7 @@ class MainActivity : Activity() {
             toneActions, toneToggle, toneBox))
         pg[3].addView(ui.section("Wörterbuch"))
         pg[3].addView(ui.card(
-            ui.label("Eigene Schreibweisen"), ui.hint("Schreibweisen, durch Komma getrennt (mit Konto auf allen Geräten gleich)"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { s.dictionary = it }))
+            ui.label("Eigene Schreibweisen"), ui.hint("Schreibweisen, durch Komma getrennt (mit Konto auf allen Geräten gleich)"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { if (dictEdit?.hasFocus() == true) s.dictionary = it }.also { dictEdit = it }))
 
         pg[2].addView(ui.section("API-Keys"))
         val keyViews = KEY_PROVIDERS.map { p -> ui.edit(if (s.key(p).isNotEmpty()) "$p: gespeichert (neu eingeben zum Ändern)" else "$p API-Key", "", true) { if (it.isNotBlank()) s.setKey(p, it) } }
@@ -198,15 +198,17 @@ class MainActivity : Activity() {
     }
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
-    override fun onResume() { super.onResume(); refresh(); showUpd(); syncTonesBg(true) }
+    override fun onResume() { super.onResume(); refresh(); reloadDict(); showUpd(); syncTonesBg(true) }
     override fun onPause() { super.onPause(); syncTonesBg(false) }
+    private var dictEdit: EditText? = null
+    private fun reloadDict() { dictEdit?.let { e -> if (!e.hasFocus() && e.text.toString() != s.dictionary) e.setText(s.dictionary) } }
     private var lastToneSync = 0L
     private fun syncTonesBg(pull: Boolean) {
         if (s.uid.isEmpty()) return
         if (!s.tonesDirty() && !s.dictDirty() && !(pull && System.currentTimeMillis() - lastToneSync > 60000)) return
         lastToneSync = System.currentTimeMillis()
         val ctx = applicationContext
-        Thread { try { Cloud(Settings(ctx), StatsDb(ctx)).let { c -> try { c.syncTones() } finally { c.syncDict() } } } catch (_: Exception) {} }.start()
+        Thread { try { Cloud(Settings(ctx), StatsDb(ctx)).let { c -> try { c.syncTones() } finally { c.syncDict(); runOnUiThread { reloadDict() } } } } catch (_: Exception) {} }.start()
     }
     override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { refresh() }
 
