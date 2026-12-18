@@ -1,5 +1,8 @@
 # Änderungen
 
+## Linux 0.6.0
+- Tonfälle (eigene, geänderte, gelöschte) werden pro Konto geräteübergreifend synchronisiert (Tabelle senofo_tones, last-write-wins, offline-tauglich). Schnittstelle: TONE_SYNC.md.
+
 ## Linux 0.5.0
 - Eigene Tonfälle anlegen, umbenennen, bearbeiten und löschen (Einstellungen > Tonfall). Prompt eingeklappt. Mitgelieferte Tonfälle bleiben erhalten und sind zurücksetzbar.
 

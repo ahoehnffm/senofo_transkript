@@ -117,7 +117,7 @@ class SettingsDialog(QDialog):
 
     def _tones(self):
         c, l = card("Tonfälle", "Wähle den aktiven Tonfall oder lege eigene an. Mitgelieferte Tonfälle lassen sich anpassen und zurücksetzen, eigene umbenennen und löschen.")
-        self._tones_work = dict(self.cfg.tones); self._shown = self.cfg.tone if self.cfg.tone in self._tones_work else next(iter(self._tones_work), "")
+        self._tones_work = dict(self.cfg.tones); self._tones_orig = dict(self.cfg.tones); self._shown = self.cfg.tone if self.cfg.tone in self._tones_work else next(iter(self._tones_work), "")
         self.tone_cur = QComboBox(); self._fill_tones()
         self.tone_cur.currentIndexChanged.connect(self._tone_switch)
         self.tone_name = QLineEdit(self._shown)
@@ -228,7 +228,9 @@ class SettingsDialog(QDialog):
         c.polish_models = {"mistral": self.pmodel_m.text().strip() or "mistral-small-latest",
                            "claude": self.pmodel_c.text().strip() or "claude-haiku-5-5"}
         self._tone_commit()
-        c.tones = self._tones_work or dict(C.DEFAULT_TONES); c.tone = self._shown if self._shown in c.tones else next(iter(c.tones))
+        from . import tonesync
+        tonesync.apply_edit(c, self._tones_orig, self._tones_work or dict(C.DEFAULT_TONES))
+        c.tone = self._shown if self._shown in c.tones else next(iter(c.tones))
         c.dictionary = [x.strip() for x in self.dict_edit.toPlainText().splitlines() if x.strip()]
         for p in self.key_edits:
             self._store_key(p)
