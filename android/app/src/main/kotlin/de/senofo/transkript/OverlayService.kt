@@ -145,12 +145,12 @@ class OverlayService : Service() {
                     try { text = Providers.polish(s, text) } catch (e: ProviderError) { toast("Politur fehlgeschlagen (${e.message}) – Rohtext."); }
                 }
                 val t = text
+                val ok = InsertService.insert(t)
                 ui.post {
-                    val ok = InsertService.insert(t)
                     if (!ok) {
                         val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("senofo", t))
-                        toast("Einfügen fehlgeschlagen (${InsertService.lastError}) – Text liegt in der Zwischenablage.")
+                        toast("Einfügen fehlgeschlagen – Text liegt in der Zwischenablage. ${InsertService.trace}")
                     }
                     setState(if (ok) St.DONE else St.ERR)
                     ui.postDelayed({ if (st == St.DONE || st == St.ERR) setState(St.IDLE) }, 1200)

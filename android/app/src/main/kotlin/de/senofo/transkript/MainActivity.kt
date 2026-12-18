@@ -16,6 +16,7 @@ import android.widget.*
 class MainActivity : Activity() {
     private lateinit var s: Settings
     private lateinit var status: TextView
+    private val diag by lazy { TextView(this).apply { textSize = 11f; setTextIsSelectable(true) } }
     private val ACC = Color.parseColor("#4F46E5")
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -51,6 +52,7 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply { text = "Icon gedrückt halten = aufnehmen, loslassen = einfügen."; setTextColor(Color.DKGRAY) })
         status = TextView(this).apply { setPadding(0, dp(12), 0, 0) }
         root.addView(status)
+        root.addView(diag)
         CrashLog.read(this)?.let { c ->
             root.addView(TextView(this).apply { text = "Letzter Absturz:\n" + c.take(900); textSize = 10f; setTextColor(Color.RED); setTextIsSelectable(true) })
             root.addView(button("Absturzmeldung löschen") { CrashLog.clear(this); recreate() })
@@ -114,7 +116,7 @@ class MainActivity : Activity() {
     }
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() { super.onResume(); refresh(); diag.text = if (InsertService.trace.isEmpty()) "" else "Letzte Einfüge-Diagnose: " + InsertService.trace }
     override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { refresh() }
 
     private fun refresh() {
