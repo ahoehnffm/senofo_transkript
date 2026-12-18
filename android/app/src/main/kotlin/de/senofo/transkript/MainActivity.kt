@@ -1,0 +1,124 @@
+package de.senofo.transkript
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings as AS
+import android.text.InputType
+import android.widget.*
+
+class MainActivity : Activity() {
+    private lateinit var s: Settings
+    private lateinit var ui: Ui
+    private lateinit var status: TextView
+    private lateinit var iconSwitch: Switch
+    private var pendingPw = ""
+    private var guard = false
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        s = Settings(this); CrashLog.install(this); RunLog.init(this)
+        ui = Ui(this, s.colorIdle)
+        val r = ui.page()
+        r.addView(ui.title("Senofo Transkript", "Icon gedrückt halten = aufnehmen, loslassen = einfügen."))
+
+        // Status + Start
+        status = TextView(this).apply { textSize = 14f; setTextColor(ui.ink); setLineSpacing(0f, 1.3f) }
+        iconSwitch = ui.switchRow("Schwebendes Icon aktiv", OverlayService.running) { on -> if (!guard) toggle(on) }
+        r.addView(ui.card(status, iconSwitch))
+
+        r.addView(ui.section("Einrichtung"))
+        r.addView(ui.card(
+            ui.button("1 · Mikrofon & Benachrichtigungen erlauben") { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), 1) },
+            ui.button("2 · Über anderen Apps einblenden") { startActivity(Intent(AS.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },
+            ui.button("3 · Bedienungshilfe aktivieren (zum Einfügen)") { startActivity(Intent(AS.ACTION_ACCESSIBILITY_SETTINGS)) }))
+
+        r.addView(ui.section("Aussehen des Icons"))
+        r.addView(ui.card(
+            ui.slider("Größe", 32, 120, s.iconSizeDp, " dp") { s.iconSizeDp = it },
+            ui.slider("Sichtbarkeit", 20, 100, s.iconAlpha, " %") { s.iconAlpha = it },
+            ui.colorRow("Farbe (bereit)", s.colorIdle) { s.colorIdle = it },
+            ui.colorRow("Farbe bei Aufnahme", s.colorRec) { s.colorRec = it },
+            ui.colorRow("Farbe bei Verarbeitung", s.colorBusy) { s.colorBusy = it },
+            ui.colorRow("Farbe bei Erfolg", s.colorDone) { s.colorDone = it },
+            ui.switchRow("Vibration", s.vibrate) { s.vibrate = it }))
+
+        r.addView(ui.section("Anbieter & Text"))
+        r.addView(ui.card(
+            ui.label("Spracherkennung"), ui.spinner(ASR_PROVIDERS, s.asr) { s.asr = it },
+            ui.label("Textpolitur (KI)"), ui.spinner(POLISH_PROVIDERS, s.polish) { s.polish = it },
+            ui.label("Tonfall"), ui.spinner(TONES.keys.toList(), s.tone) { s.tone = it },
+            ui.label("Sprache (de, en … leer = automatisch)"), ui.edit("de", s.language) { s.language = it.trim() },
+            ui.label("Wörterbuch"), ui.hint("Schreibweisen, durch Komma getrennt"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { s.dictionary = it }))
+
+        r.addView(ui.section("API-Keys"))
+        val keyViews = KEY_PROVIDERS.map { p -> ui.edit(if (s.key(p).isNotEmpty()) "$p: gespeichert (neu eingeben zum Ändern)" else "$p API-Key", "", true) { if (it.isNotBlank()) s.setKey(p, it) } }
+        val res = TextView(this).apply { textSize = 13f; setTextColor(ui.sub); setTextIsSelectable(true); setPadding(0, ui.dp(8), 0, 0) }
+        val tests = KEY_PROVIDERS.map { p -> ui.button("$p testen") { res.text = "teste $p …"; Thread { val t = Providers.test(s, p); runOnUiThread { res.text = t } }.start() } }
+        r.addView(ui.card(*keyViews.toTypedArray(), ui.hint("Verschlüsselt auf dem Gerät gespeichert."), *tests.toTypedArray(), res))
+
+        r.addView(ui.section("Konto & Statistik"))
+        r.addView(ui.card(
+            ui.button(if (s.uid.isEmpty()) "Konto: anmelden / registrieren" else "Konto: ${s.email}") { startActivity(Intent(this, AccountActivity::class.java)) },
+            ui.button("Statistik anzeigen", true) { startActivity(Intent(this, StatsActivity::class.java)) }))
+
+        r.addView(ui.section("Sicherung"))
+        r.addView(ui.card(ui.hint("Einstellungen + Keys in eine Datei, mit Passwort verschlüsselt."),
+            ui.button("Sicherung exportieren") { askPass { pw -> pendingPw = pw
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "senofo-sicherung.snf"), 11) } },
+            ui.button("Sicherung importieren") { askPass { pw -> pendingPw = pw
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 12) } }))
+
+        r.addView(ui.section("Diagnose"))
+        val diagViews = ArrayList<android.view.View>()
+        diagViews.add(ui.switchRow("Diagnose anzeigen (Protokoll, Abstürze)", s.showDiag) { s.showDiag = it; recreate() })
+        if (s.showDiag) {
+            CrashLog.read(this)?.let { c -> diagViews.add(TextView(this).apply { text = "Letzter Absturz:\n" + c.take(900); textSize = 10f; setTextColor(0xFFE11D48.toInt()); setTextIsSelectable(true) })
+                diagViews.add(ui.button("Absturzmeldung löschen") { CrashLog.clear(this); recreate() }) }
+            diagViews.add(TextView(this).apply { textSize = 10f; setTextColor(ui.sub); setTextIsSelectable(true)
+                text = "Letzte Einfüge-Diagnose: ${InsertService.trace}\n\nAblaufprotokoll:\n${RunLog.read(this@MainActivity)}" })
+        }
+        r.addView(ui.card(*diagViews.toTypedArray()))
+    }
+
+    private fun askPass(then: (String) -> Unit) {
+        val et = EditText(this).apply { hint = "Passwort"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        android.app.AlertDialog.Builder(this).setTitle("Passwort für die Sicherung").setView(et)
+            .setPositiveButton("OK") { _, _ -> if (et.text.isNotEmpty()) then(et.text.toString()) }.setNegativeButton("Abbrechen", null).show()
+    }
+
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        val uri = data?.data ?: return
+        if (res != RESULT_OK) return
+        try {
+            if (req == 11) { contentResolver.openOutputStream(uri)!!.use { it.write(Backup.export(s, pendingPw)) }; toast("Sicherung gespeichert.") }
+            if (req == 12) { Backup.import(s, pendingPw, contentResolver.openInputStream(uri)!!.use { it.readBytes() }); toast("Wiederhergestellt."); recreate() }
+        } catch (e: javax.crypto.AEADBadTagException) { toast("Falsches Passwort.") }
+        catch (e: Exception) { toast("Fehler: ${e.message?.take(80)}") }
+        pendingPw = ""
+    }
+
+    private fun toggle(on: Boolean) {
+        if (!on) { OverlayService.stop(this); window.decorView.postDelayed({ refresh() }, 300); return }
+        when {
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> { toast("Erst Schritt 1."); refresh() }
+            !AS.canDrawOverlays(this) -> { toast("Erst Schritt 2."); refresh() }
+            else -> { OverlayService.start(this); window.decorView.postDelayed({ refresh() }, 400) }
+        }
+    }
+    private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    override fun onResume() { super.onResume(); refresh() }
+    override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { refresh() }
+
+    private fun refresh() {
+        fun m(ok: Boolean) = if (ok) "✓" else "✗"
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        status.text = "${m(mic)} Mikrofon\n${m(AS.canDrawOverlays(this))} Über anderen Apps einblenden\n${m(InsertService.instance != null)} Bedienungshilfe (Einfügen)"
+        guard = true; iconSwitch.isChecked = OverlayService.running; guard = false
+    }
+}
