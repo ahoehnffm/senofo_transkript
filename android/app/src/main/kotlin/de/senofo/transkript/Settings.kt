@@ -1,0 +1,43 @@
+package de.senofo.transkript
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+
+val TONES = linkedMapOf(
+    "neutral" to "Neutral und sachlich, natürlicher Satzbau.",
+    "formell" to "Formell und höflich, Sie-Form wenn passend, geschäftlicher Ton.",
+    "freundlich" to "Freundlich, warm und zugewandt, aber nicht übertrieben.",
+    "knapp" to "Möglichst knapp und präzise, nur das Wesentliche.",
+    "locker" to "Locker und umgangssprachlich, wie unter Kollegen.",
+    "marketing" to "Werblich, lebendig und überzeugend, aber ohne neue Fakten."
+)
+val ASR_PROVIDERS = listOf("elevenlabs", "mistral")
+val POLISH_PROVIDERS = listOf("none", "mistral", "claude")
+val KEY_PROVIDERS = listOf("elevenlabs", "mistral", "claude")
+
+/** Einstellungen (SharedPreferences) + API-Keys (verschlüsselt, Android Keystore). */
+class Settings(ctx: Context) {
+    val p: SharedPreferences = ctx.getSharedPreferences("senofo", Context.MODE_PRIVATE)
+    private val keys: SharedPreferences = try {
+        val mk = MasterKey.Builder(ctx).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        EncryptedSharedPreferences.create(ctx, "senofo_keys", mk,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+    } catch (e: Exception) { ctx.getSharedPreferences("senofo_keys_fallback", Context.MODE_PRIVATE) }
+
+    var iconSizeDp: Int get() = p.getInt("size", 56); set(v) = p.edit().putInt("size", v).apply()
+    var iconAlpha: Int get() = p.getInt("alpha", 85); set(v) = p.edit().putInt("alpha", v).apply() // 20..100 %
+    var posX: Int get() = p.getInt("x", 20); set(v) = p.edit().putInt("x", v).apply()
+    var posY: Int get() = p.getInt("y", 400); set(v) = p.edit().putInt("y", v).apply()
+    var asr: String get() = p.getString("asr", "elevenlabs")!!; set(v) = p.edit().putString("asr", v).apply()
+    var polish: String get() = p.getString("polish", "mistral")!!; set(v) = p.edit().putString("polish", v).apply()
+    var tone: String get() = p.getString("tone", "neutral")!!; set(v) = p.edit().putString("tone", v).apply()
+    var language: String get() = p.getString("lang", "de")!!; set(v) = p.edit().putString("lang", v).apply()
+    var dictionary: String get() = p.getString("dict", "")!!; set(v) = p.edit().putString("dict", v).apply()
+    var vibrate: Boolean get() = p.getBoolean("vib", true); set(v) = p.edit().putBoolean("vib", v).apply()
+
+    fun key(provider: String): String = keys.getString(provider, "") ?: ""
+    fun setKey(provider: String, v: String) = keys.edit().putString(provider, v.trim()).apply()
+}
