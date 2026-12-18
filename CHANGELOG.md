@@ -1,5 +1,11 @@
 # Änderungen
 
+## Android 0.5.0
+- Einstellungen in Tabs gegliedert (Start, Icon, Anbieter, Tonfall, Konto, System); Tonfall-Buttons Neu/Duplizieren/Löschen immer sichtbar.
+
+## Android 0.4.2
+- Tonfall: Buttons "+ Neu", "Duplizieren", "Löschen" immer sichtbar direkt unter der Auswahl (Löschen nur für eigene; Standard-Tonfälle nur zurücksetzbar).
+
 ## Android 0.4.1
 - Tonfall-Sync mit dem Konto (Tabelle senofo_tones, Last-write-wins, offline-tauglich, auch geänderte Standard-Tonfälle). Fix: Startabsturz durch fehlende Berechtigung ACCESS_NETWORK_STATE.
 
