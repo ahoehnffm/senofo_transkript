@@ -53,9 +53,8 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply { text = "Icon gedrückt halten = aufnehmen, loslassen = einfügen."; setTextColor(Color.DKGRAY) })
         status = TextView(this).apply { setPadding(0, dp(12), 0, 0) }
         root.addView(status)
-        root.addView(diag)
-        root.addView(runView)
-        CrashLog.read(this)?.let { c ->
+        if (s.showDiag) { root.addView(diag); root.addView(runView) }
+        if (s.showDiag) CrashLog.read(this)?.let { c ->
             root.addView(TextView(this).apply { text = "Letzter Absturz:\n" + c.take(900); textSize = 10f; setTextColor(Color.RED); setTextIsSelectable(true) })
             root.addView(button("Absturzmeldung löschen") { CrashLog.clear(this); recreate() })
         }
@@ -85,6 +84,7 @@ class MainActivity : Activity() {
             addTextChangedListener(watch { s.language = it.trim() }) })
         root.addView(label("Wörterbuch (Schreibweisen, durch Komma getrennt)"))
         root.addView(EditText(this).apply { setText(s.dictionary); addTextChangedListener(watch { s.dictionary = it }) })
+        root.addView(CheckBox(this).apply { text = "Diagnose anzeigen (Protokoll, Abstürze)"; isChecked = s.showDiag; setOnCheckedChangeListener { _, c -> s.showDiag = c; recreate() } })
         root.addView(CheckBox(this).apply { text = "Vibration"; isChecked = s.vibrate; setOnCheckedChangeListener { _, c -> s.vibrate = c } })
 
         root.addView(label("API-Keys (verschlüsselt gespeichert)"))
