@@ -260,3 +260,22 @@ def test_updater_check(tmp_path, monkeypatch):
     assert U.check(c, now=5) == "9.9.9" and c.update_last_check == 5 and saved
     R.status_code = 404
     with pytest.raises(RuntimeError): U.latest_version()
+
+def test_tones_custom_crud(tmp_path, monkeypatch):
+    monkeypatch.setattr(C, "CONF_FILE", tmp_path / "c.json")
+    from PySide6.QtWidgets import QApplication
+    from senofo.dialogs import SettingsDialog
+    app = QApplication.instance() or QApplication([])
+    c = Config(); d = SettingsDialog(c)
+    d._tone_new(); d.tone_name.setText("Mein Ton"); d.tone_text.setPlainText("Pirat"); d._save()
+    assert c.tones["Mein Ton"] == "Pirat" and c.tone == "Mein Ton"
+    d = SettingsDialog(c); d.tone_name.setText("Piratig"); d._tone_commit()
+    assert "Piratig" in d._tones_work and "Mein Ton" not in d._tones_work
+    d._tone_del(); assert "Piratig" not in d._tones_work
+    d._shown = "knapp"; d.tone_text.setPlainText("x"); d._tone_commit(); d._tone_del()
+    assert d._tones_work["knapp"] == C.DEFAULT_TONES["knapp"]
+    d._save(); assert set(C.DEFAULT_TONES) <= set(c.tones) and c.tone in c.tones
+
+def test_load_keeps_custom_and_restores_defaults(tmp_path):
+    f = tmp_path / "c.json"; c = Config(); c.tones = {"x": "y", "neutral": "mein"}; c.save(f)
+    l = Config.load(f); assert l.tones["x"] == "y" and l.tones["neutral"] == "mein" and "formell" in l.tones
