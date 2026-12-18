@@ -170,8 +170,10 @@ class OverlayService : Service() {
     @Suppress("DEPRECATION")
     private fun buzz(ms: Long) {
         if (!s.vibrate) return
-        val v = getSystemService(VIBRATOR_SERVICE) as Vibrator
-        v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+        try {
+            val v = getSystemService(VIBRATOR_SERVICE) as Vibrator
+            v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+        } catch (_: Throwable) {}
     }
 }
 

@@ -28,13 +28,34 @@ class InsertService : AccessibilityService() {
             return false
         }
     }
-    override fun onServiceConnected() { instance = this }
+    override fun onServiceConnected() {
+        instance = this; RunLog.init(this)
+        RunLog.add("Bedienungshilfe verbunden (API ${android.os.Build.VERSION.SDK_INT}, IME-Modus ${if (android.os.Build.VERSION.SDK_INT >= 33) "möglich" else "nein"})")
+    }
+
+    /** Ab Android 13: Text direkt über die Eingabeverbindung der Tastatur einfügen (klappt auch in WebViews). */
+    @Volatile private var imeObj: Any? = null
+    @androidx.annotation.RequiresApi(33)
+    override fun onCreateInputMethod(): InputMethod {
+        val m = object : InputMethod(this) {}
+        imeObj = m; return m
+    }
+    @android.annotation.SuppressLint("NewApi")
+    private fun commitViaIme(text: String, t: StringBuilder): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 33) return false
+        val ic = (imeObj as? InputMethod)?.currentInputConnection
+        if (ic == null) { t.append("IME-Verbindung=keine; "); return false }
+        val ok = ic.commitText(text, 1, null)
+        t.append("IME commitText=${if (ok) "ok" else "nein"}; ")
+        return ok
+    }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
     override fun onUnbind(intent: android.content.Intent?): Boolean { if (instance === this) instance = null; return super.onUnbind(intent) }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}
 
     private fun doInsert(text: String, t: StringBuilder): Boolean {
+        if (commitViaIme(text, t)) { t.append("verifiziert(IME)"); return true }
         val node = findInput(t) ?: run { t.append("kein Textfeld gefunden; "); return false }
         t.append("Feld=${node.className?.toString()?.substringAfterLast('.')} ; ")
         node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
@@ -58,8 +79,8 @@ class InsertService : AccessibilityService() {
         }
         // 2) Zwischenablage + PASTE
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val old = try { cm.primaryClip } catch (_: Exception) { null }
-        cm.setPrimaryClip(ClipData.newPlainText("senofo", text))
+        val old: ClipData? = null
+        try { cm.setPrimaryClip(ClipData.newPlainText("senofo", text)) } catch (e: Exception) { t.append("Clip-Fehler; ") }
         val paste = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         t.append("PASTE=${if (paste) "ok" else "nein"}; ")
         if (paste) {
