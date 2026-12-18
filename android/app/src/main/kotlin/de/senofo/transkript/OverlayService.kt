@@ -30,8 +30,9 @@ class OverlayService : Service() {
     private lateinit var view: IconView
     private lateinit var lp: WindowManager.LayoutParams
     private val ui = Handler(Looper.getMainLooper())
-    private val rec = Recorder()
+    private var rec = Recorder()
     private var st = St.IDLE
+    private var runId = 0
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
         if (k == "size" || k == "alpha") ui.post { applyLook() }
     }
@@ -40,7 +41,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        CrashLog.install(this)
+        CrashLog.install(this); RunLog.init(this)
         s = Settings(this); wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val ch = "senofo"
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
@@ -94,6 +95,7 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     dx = e.rawX; dy = e.rawY; sx = lp.x; sy = lp.y; moved = false; recStarted = false
                     downT = SystemClock.uptimeMillis()
+                    RunLog.add("Druck, Zustand $st")
                     if (st == St.IDLE || st == St.DONE || st == St.ERR) ui.postDelayed(startRec, 250)
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -125,7 +127,10 @@ class OverlayService : Service() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             toast("Mikrofon-Berechtigung fehlt – in der App erteilen."); setState(St.ERR); return }
         if (InsertService.instance == null) toast("Hinweis: Bedienungshilfe nicht aktiv – Einfügen nicht möglich.")
-        val okStart = try { rec.start() } catch (e: Throwable) { false }
+        try { rec.stop() } catch (_: Throwable) {}
+        rec = Recorder()
+        val okStart = try { rec.start() } catch (e: Throwable) { RunLog.add("REC-Fehler ${e.javaClass.simpleName}"); false }
+        RunLog.add("Aufnahme start: ${if (okStart) "ok" else "FEHLER"} (Zustand vorher $st)")
         if (!okStart) { toast("Aufnahme konnte nicht gestartet werden (Mikrofon belegt?)."); setState(St.ERR); ui.postDelayed({ if (st == St.ERR) setState(St.IDLE) }, 1500); return }
         buzz(30); setState(St.REC)
         ui.post(pulse)
@@ -134,18 +139,20 @@ class OverlayService : Service() {
         if (st == St.REC) { view.level = rec.level; view.invalidate(); ui.postDelayed(this, 60) } } }
 
     private fun stopRecording(cancel: Boolean) {
-        val wav = try { rec.stop() } catch (e: Throwable) { null }; try { buzz(15) } catch (_: Throwable) {}
+        val wav = try { rec.stop() } catch (e: Throwable) { null }; RunLog.add("Aufnahme ende: ${wav?.size ?: 0} Bytes"); try { buzz(15) } catch (_: Throwable) {}
         if (cancel || wav == null) { setState(St.IDLE); if (!cancel) toast("Zu kurz."); return }
         setState(St.BUSY)
+        val my = ++runId
+        ui.postDelayed({ if (st == St.BUSY && runId == my) { RunLog.add("Watchdog: BUSY zurückgesetzt"); setState(St.IDLE) } }, 90000)
         Thread {
             try {
-                var text = Providers.transcribe(s, wav)
+                var text = Providers.transcribe(s, wav); RunLog.add("Erkennung: ${text.length} Zeichen")
                 if (text.isEmpty()) { ui.post { setState(St.IDLE) }; toast("Nichts erkannt."); return@Thread }
                 if (s.polish != "none") {
                     try { text = Providers.polish(s, text) } catch (e: ProviderError) { toast("Politur fehlgeschlagen (${e.message}) – Rohtext."); }
                 }
                 val t = text
-                val ok = InsertService.insert(t)
+                val ok = InsertService.insert(t); RunLog.add("Einfügen: ${if (ok) "ok" else "FEHLER"} | ${InsertService.trace}")
                 ui.post {
                     if (!ok) {
                         val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -155,7 +162,7 @@ class OverlayService : Service() {
                     setState(if (ok) St.DONE else St.ERR)
                     ui.postDelayed({ if (st == St.DONE || st == St.ERR) setState(St.IDLE) }, 1200)
                 }
-            } catch (e: ProviderError) { toast(e.message ?: "Fehler"); ui.post { setState(St.ERR); ui.postDelayed({ setState(St.IDLE) }, 1500) } }
+            } catch (e: ProviderError) { RunLog.add("Anbieterfehler: ${e.message}"); toast(e.message ?: "Fehler"); ui.post { setState(St.ERR); ui.postDelayed({ setState(St.IDLE) }, 1500) } }
             catch (e: Throwable) { toast("Fehler: ${e.javaClass.simpleName} ${e.message?.take(80)}"); ui.post { setState(St.IDLE) } }
         }.start()
     }
