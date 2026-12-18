@@ -73,6 +73,9 @@ class SettingsDialog(QDialog):
         f3.addRow("Design", self.theme); f3.addRow("Akzentfarbe (#rrggbb)", self.accent); l3.addLayout(f3)
         return self._wrap(c1, c2, c3)
 
+    def _wwarn_update(self):
+        self.wwarn.setVisible(self.wmodel.currentData() in ("small", "medium"))
+
     def _providers(self):
         c1, l1 = card("Spracherkennung", "Lokal (faster-whisper) braucht kein Internet und keinen Key.")
         f = QFormLayout()
@@ -80,8 +83,11 @@ class SettingsDialog(QDialog):
         self.asr_fb = self._combo([("Kein Ausweichanbieter", ""), ("Lokal", "local")], self.cfg.asr_fallback)
         self.wmodel = self._combo([(m, m) for m in ("tiny", "base", "small", "medium")], self.cfg.whisper_model)
         self.lang = QLineEdit(self.cfg.language)
+        self.wwarn = QLabel("Hinweis: „small“ und größer können auf schwachen Rechnern zu langsam sein. „base“ ist der empfohlene Standard.")
+        self.wwarn.setWordWrap(True); self.wwarn.setStyleSheet("color:#b45309;")
+        self.wmodel.currentIndexChanged.connect(self._wwarn_update); self._wwarn_update()
         f.addRow("Anbieter", self.asr); f.addRow("Ausweichen bei Fehler", self.asr_fb)
-        f.addRow("Whisper-Modell", self.wmodel); f.addRow("Sprache", self.lang); l1.addLayout(f)
+        f.addRow("Whisper-Modell", self.wmodel); f.addRow("", self.wwarn); f.addRow("Sprache", self.lang); l1.addLayout(f)
         c2, l2 = card("Textpolitur (KI)")
         f2 = QFormLayout()
         self.pol = self._combo([("Mistral", "mistral"), ("Claude", "claude"), ("Aus (nur Rohtext)", "none")], self.cfg.polish_provider)

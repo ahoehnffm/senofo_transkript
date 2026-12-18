@@ -26,7 +26,7 @@ class Config:
     mic: str = ""                              # leer = Systemstandard
     asr_provider: str = "local"                # local | elevenlabs | mistral
     asr_fallback: str = "local"                # F23 ("" = aus)
-    whisper_model: str = "small"
+    whisper_model: str = "base"
     whisper_compute: str = "int8"
     language: str = "de"
     model_idle_s: int = 120                    # N2: Modell nach Leerlauf freigeben

@@ -4,10 +4,10 @@ Hotkey halten, sprechen, loslassen: Text steht am Cursor (Strg+Alt+Leertaste, ko
 
 ## Installation
 `./install.sh` (Linux Mint, X11). Danach `senofo` starten; beim ersten Start öffnen sich die Einstellungen.
-Erste Erkennung lädt das Whisper-Modell (small, ~460 MB) einmalig.
+Erste Erkennung lädt das Whisper-Modell (base, ~140 MB; "small" ist auf schwachen Rechnern zu langsam) einmalig.
 
 ## Funktionen (Pflichtenheft Phase 1, Linux)
-F1–F3, F4 lokal faster-whisper (small, int8, de, VAD), F5/F21/F23 ElevenLabs Scribe / Mistral Voxtral wählbar mit lokalem Ausweichen,
+F1–F3, F4 lokal faster-whisper (base, int8, de, VAD), F5/F21/F23 ElevenLabs Scribe / Mistral Voxtral wählbar mit lokalem Ausweichen,
 F6/F7 Politur per Mistral oder Claude mit Tonfall-Profilen (eigene Profile), F8 Rohtext-Hotkey, F9 Einfügen via Zwischenablage + Strg+V
 (Terminals: Strg+Umschalt+V, alter Inhalt wird wiederhergestellt), F10 Wörterbuch, F12 lokaler Verlauf, F13/F22 Einstellungen + Key-Test,
 F19 Ergebnis landet bei Fehler in der Zwischenablage, F20 „Nur lokal“, F26–F31 modernes Design (hell/dunkel), Overlay mit Pegel und Zeit, Tray mit Menü, Töne.
