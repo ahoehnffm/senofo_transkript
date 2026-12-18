@@ -91,7 +91,7 @@ class Cloud(private val s: Settings, private val db: StatsDb) {
             if (a.length() < 1000) break
             start += 1000
         }
-        syncTones()
+        syncTones(); try { syncDict() } catch (_: Exception) {}
         return up to down
     }
 
@@ -130,6 +130,43 @@ class Cloud(private val s: Settings, private val db: StatsDb) {
                 val meta = s.toneMeta()
                 for ((n, t) in sent) meta.optJSONObject(n)?.let { if (it.optLong("t") == t) it.put("dirty", false) }
                 s.saveToneMeta(meta)
+            }
+        }
+    }
+
+    /** Wörterbuch-Sync (Tabelle senofo_dict): ein Wort je Zeile, Last-write-wins, Tombstones bleiben. */
+    fun syncDict() {
+        ensure(); val uid = s.uid
+        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        synchronized(Settings.LOCK) {
+            val first = s.dictUid != uid
+            if (first) { s.saveDictMeta(JSONObject()); s.dictUid = uid }
+            s.reconcileDict(first)
+        }
+        val rows = JSONArray(req("GET", "/rest/v1/senofo_dict?select=word,deleted,updated_at&limit=5000"))
+        val push = JSONArray(); val sent = HashMap<String, Long>()
+        synchronized(Settings.LOCK) {
+            val meta = s.dictMeta(); val list = s.dictList().toMutableList()
+            for (i in 0 until rows.length()) {
+                val r = rows.getJSONObject(i); val w = r.getString("word")
+                val t = java.time.OffsetDateTime.parse(r.getString("updated_at")).toInstant().toEpochMilli()
+                val m = meta.optJSONObject(w); if (m != null && m.optLong("t") >= t) continue
+                val del = r.getBoolean("deleted")
+                if (del) list.remove(w) else if (w !in list) list.add(w)
+                meta.put(w, JSONObject().put("t", t).put("deleted", del).put("dirty", false))
+            }
+            s.dictionary = list.joinToString(", ")
+            for (w in meta.keys()) { val m = meta.getJSONObject(w); if (m.optBoolean("dirty")) {
+                sent[w] = m.optLong("t")
+                push.put(JSONObject().put("word", w).put("deleted", m.optBoolean("deleted")).put("updated_at", iso.format(Date(m.optLong("t"))))) } }
+            s.saveDictMeta(meta)
+        }
+        if (push.length() > 0) {
+            req("POST", "/rest/v1/senofo_dict?on_conflict=user_id,word", push.toString(), true, mapOf("Prefer" to "resolution=merge-duplicates,return=minimal"))
+            synchronized(Settings.LOCK) {
+                val meta = s.dictMeta()
+                for ((w, t) in sent) meta.optJSONObject(w)?.let { if (it.optLong("t") == t) it.put("dirty", false) }
+                s.saveDictMeta(meta)
             }
         }
     }

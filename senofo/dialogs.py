@@ -186,7 +186,7 @@ class SettingsDialog(QDialog):
         self._fill_tones(); self._tone_refresh()
 
     def _dict(self):
-        c, l = card("Eigenes Wörterbuch", "Ein Begriff pro Zeile (Namen, Fachwörter). Hilft Erkennung und KI.")
+        c, l = card("Eigenes Wörterbuch", "Ein Begriff pro Zeile (Namen, Fachwörter). Hilft Erkennung und KI. Mit Konto auf allen Geräten gleich.")
         self.dict_edit = QPlainTextEdit("\n".join(self.cfg.dictionary)); l.addWidget(self.dict_edit)
         return self._wrap(c)
 
@@ -231,7 +231,8 @@ class SettingsDialog(QDialog):
         from . import tonesync
         tonesync.apply_edit(c, self._tones_orig, self._tones_work or dict(C.DEFAULT_TONES))
         c.tone = self._shown if self._shown in c.tones else next(iter(c.tones))
-        c.dictionary = [x.strip() for x in self.dict_edit.toPlainText().splitlines() if x.strip()]
+        from . import dictsync
+        dictsync.apply_edit(c, self.dict_edit.toPlainText().splitlines())
         for p in self.key_edits:
             self._store_key(p)
         c.update_interval = self.upd.currentData()

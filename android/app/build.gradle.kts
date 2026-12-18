@@ -10,7 +10,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (project.findProperty("verCode") as String?)?.toInt() ?: 1
-        versionName = "0.5.0"
+        versionName = "0.6.0"
     }
     signingConfigs {
         // Fester Debug-Schlüssel (liegt bewusst im Repo, nur für Sideload-Updates; per Env überschreibbar)

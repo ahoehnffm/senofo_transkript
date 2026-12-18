@@ -126,7 +126,7 @@ class MainActivity : Activity() {
             toneActions, toneToggle, toneBox))
         pg[3].addView(ui.section("Wörterbuch"))
         pg[3].addView(ui.card(
-            ui.label("Eigene Schreibweisen"), ui.hint("Schreibweisen, durch Komma getrennt"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { s.dictionary = it }))
+            ui.label("Eigene Schreibweisen"), ui.hint("Schreibweisen, durch Komma getrennt (mit Konto auf allen Geräten gleich)"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { s.dictionary = it }))
 
         pg[2].addView(ui.section("API-Keys"))
         val keyViews = KEY_PROVIDERS.map { p -> ui.edit(if (s.key(p).isNotEmpty()) "$p: gespeichert (neu eingeben zum Ändern)" else "$p API-Key", "", true) { if (it.isNotBlank()) s.setKey(p, it) } }
@@ -203,10 +203,10 @@ class MainActivity : Activity() {
     private var lastToneSync = 0L
     private fun syncTonesBg(pull: Boolean) {
         if (s.uid.isEmpty()) return
-        if (!s.tonesDirty() && !(pull && System.currentTimeMillis() - lastToneSync > 60000)) return
+        if (!s.tonesDirty() && !s.dictDirty() && !(pull && System.currentTimeMillis() - lastToneSync > 60000)) return
         lastToneSync = System.currentTimeMillis()
         val ctx = applicationContext
-        Thread { try { Cloud(Settings(ctx), StatsDb(ctx)).syncTones() } catch (_: Exception) {} }.start()
+        Thread { try { Cloud(Settings(ctx), StatsDb(ctx)).let { c -> try { c.syncTones() } finally { c.syncDict() } } } catch (_: Exception) {} }.start()
     }
     override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { refresh() }
 

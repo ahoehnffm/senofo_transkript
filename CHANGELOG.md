@@ -1,5 +1,8 @@
 # Änderungen
 
+## Android 0.6.0 / Desktop 0.7.0
+- Wörterbuch wird mit dem Konto geräteübergreifend synchronisiert (Tabelle senofo_dict, ein Wort pro Zeile, Last-write-wins, Tombstones, offline-tauglich). Siehe DICT_SYNC.md.
+
 ## Android 0.5.0
 - Einstellungen in Tabs gegliedert (Start, Icon, Anbieter, Tonfall, Konto, System); Tonfall-Buttons Neu/Duplizieren/Löschen immer sichtbar.
 

@@ -37,6 +37,22 @@ class Settings(val ctx: Context) {
     var tone: String get() = p.getString("tone", "neutral")!!; set(v) = p.edit().putString("tone", v).apply()
     var language: String get() = p.getString("lang", "de")!!; set(v) = p.edit().putString("lang", v).apply()
     var dictionary: String get() = p.getString("dict", "")!!; set(v) = p.edit().putString("dict", v).apply()
+    // ---- Wörterbuch-Sync: Meta je Wort (t, deleted, dirty); Abgleich mit dem Text erst beim Sync (nicht je Tastendruck) ----
+    fun dictList(): List<String> = dictionary.split(",", "\n").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    fun dictMeta(): org.json.JSONObject = try { org.json.JSONObject(p.getString("dict_meta", "{}")!!) } catch (_: Exception) { org.json.JSONObject() }
+    fun saveDictMeta(o: org.json.JSONObject) { p.edit().putString("dict_meta", o.toString()).apply() }
+    var dictUid: String get() = p.getString("dict_uid", "")!!; set(v) = p.edit().putString("dict_uid", v).apply()
+    /** Änderungen am Text gegenüber dem Meta als dirty/Tombstone vormerken (t = jetzt, bzw. 0 beim ersten Sync). */
+    fun reconcileDict(first: Boolean) = synchronized(LOCK) {
+        val meta = dictMeta(); val now = System.currentTimeMillis(); val cur = dictList().toSet()
+        for (w in cur) { val m = meta.optJSONObject(w)
+            if (m == null) meta.put(w, org.json.JSONObject().put("t", if (first) 0L else now).put("deleted", false).put("dirty", true))
+            else if (m.optBoolean("deleted")) meta.put(w, org.json.JSONObject().put("t", now).put("deleted", false).put("dirty", true)) }
+        for (w in meta.keys().asSequence().toList()) { val m = meta.getJSONObject(w)
+            if (w !in cur && !m.optBoolean("deleted")) meta.put(w, org.json.JSONObject().put("t", now).put("deleted", true).put("dirty", true)) }
+        saveDictMeta(meta)
+    }
+    fun dictDirty(): Boolean { reconcileDict(false); val o = dictMeta(); return o.keys().asSequence().any { o.getJSONObject(it).optBoolean("dirty") } }
     var showDiag: Boolean get() = p.getBoolean("diag", false); set(v) = p.edit().putBoolean("diag", v).apply()
     var uid: String get() = p.getString("uid", "")!!; set(v) = p.edit().putString("uid", v).apply()
     var email: String get() = p.getString("email", "")!!; set(v) = p.edit().putString("email", v).apply()

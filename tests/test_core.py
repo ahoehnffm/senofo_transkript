@@ -223,7 +223,7 @@ def test_cloud_sync_and_claim(tmp_path, monkeypatch):
     def req(method, url, **kw):
         if "grant_type=password" in url: return FakeResp(js={"access_token": "T", "refresh_token": "R", "expires_in": 3600, "user": {"id": "U1", "email": "a@b.c"}})
         if method == "POST" and "senofo_usage_events" in url: sent.extend(kw["json"]); return FakeResp(code=201)
-        if "senofo_tones" in url: return FakeResp(js=[]) if method == "GET" else FakeResp(code=201)
+        if "senofo_tones" in url or "senofo_dict" in url: return FakeResp(js=[]) if method == "GET" else FakeResp(code=201)
         if method == "GET": return FakeResp(js=remote)
         raise AssertionError(url)
     monkeypatch.setattr(httpx, "request", req)
@@ -324,3 +324,31 @@ def test_tones_sync_roundtrip(monkeypatch, tmp_path):
     assert TS.sync(FakeCloud())
     assert c.tones["fern"] == "f"
     assert [x["name"] for x in sent[0]] == ["mein"] and not c.tones_meta["mein"]["dirty"]
+
+# --- Wörterbuch-Sync
+from senofo import dictsync as DS
+
+def test_dict_edit_and_merge():
+    c = Config(); c.dictionary = ["a", "b"]
+    DS.apply_edit(c, ["b", "c", "c", " "])
+    assert c.dictionary == ["b", "c"]
+    assert c.dict_meta["a"]["deleted"] and c.dict_meta["c"]["dirty"] and "b" not in c.dict_meta
+    c.dict_meta["c"]["t"] = 2000
+    DS.merge(c, [{"word": "c", "deleted": True, "updated_at": _iso(1000)},
+                 {"word": "x", "deleted": False, "updated_at": _iso(3000)},
+                 {"word": "b", "deleted": True, "updated_at": _iso(3000)}])
+    assert c.dictionary == ["c", "x"] and c.dict_meta["b"]["deleted"]
+
+def test_dict_sync_roundtrip(monkeypatch, tmp_path):
+    monkeypatch.setattr(C, "CONF_FILE", tmp_path / "c.json")
+    c = Config(); c.account_uid = "u"; c.dictionary = ["lokal"]; sent = []
+    class FakeCloud:
+        cfg = c
+        def _ensure(s): pass
+        def _h(s): return {}
+        def _req(s, m, path, **kw):
+            if m == "GET": return FakeResp(js=[{"word": "fern", "deleted": False, "updated_at": _iso(5000)}])
+            sent.append(kw["json"]); return FakeResp()
+    assert DS.sync(FakeCloud())
+    assert set(c.dictionary) == {"lokal", "fern"}
+    assert [x["word"] for x in sent[0]] == ["lokal"] and not c.dict_meta["lokal"]["dirty"]
