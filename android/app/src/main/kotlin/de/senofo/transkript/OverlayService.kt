@@ -34,7 +34,7 @@ class OverlayService : Service() {
     private var st = St.IDLE
     private var runId = 0
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
-        if (k == "size" || k == "alpha") ui.post { applyLook() }
+        if (k == "size" || k == "alpha" || k!!.startsWith("c_")) ui.post { applyLook() }
     }
 
     override fun onBind(i: Intent?): IBinder? = null
@@ -75,13 +75,14 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT)
         lp.gravity = Gravity.TOP or Gravity.START; lp.x = s.posX; lp.y = s.posY
         view.alpha = s.iconAlpha / 100f
+        view.loadColors(s)
         view.setOnTouchListener(touch)
         wm.addView(view, lp)
     }
 
     private fun applyLook() {
         lp.width = px(s.iconSizeDp); lp.height = px(s.iconSizeDp)
-        view.alpha = s.iconAlpha / 100f
+        view.alpha = s.iconAlpha / 100f; view.loadColors(s)
         try { wm.updateViewLayout(view, lp) } catch (_: Exception) {}
     }
 
@@ -187,12 +188,14 @@ class IconView(c: Context) : View(c) {
     var state = OverlayService.St.IDLE
     var level = 0f
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var cIdle = 0xFF4F46E5.toInt(); private var cRec = 0xFFE11D48.toInt(); private var cBusy = 0xFFF59E0B.toInt(); private var cDone = 0xFF16A34A.toInt()
+    fun loadColors(s: Settings) { cIdle = s.colorIdle; cRec = s.colorRec; cBusy = s.colorBusy; cDone = s.colorDone; invalidate() }
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat(); val c = w / 2
         val col = when (state) {
-            OverlayService.St.REC -> 0xFFE11D48.toInt(); OverlayService.St.BUSY -> 0xFFF59E0B.toInt()
-            OverlayService.St.DONE -> 0xFF16A34A.toInt(); OverlayService.St.ERR -> 0xFF6B7280.toInt()
-            else -> 0xFF4F46E5.toInt() }
+            OverlayService.St.REC -> cRec; OverlayService.St.BUSY -> cBusy
+            OverlayService.St.DONE -> cDone; OverlayService.St.ERR -> 0xFF6B7280.toInt()
+            else -> cIdle }
         if (state == OverlayService.St.REC) {
             p.style = Paint.Style.FILL; p.color = (col and 0xFFFFFF) or 0x55000000
             cv.drawCircle(c, c, c * (0.78f + 0.22f * level.coerceIn(0f, 1f)), p)

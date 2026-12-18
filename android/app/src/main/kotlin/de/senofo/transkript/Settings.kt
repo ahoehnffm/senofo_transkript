@@ -39,6 +39,10 @@ class Settings(val ctx: Context) {
     var showDiag: Boolean get() = p.getBoolean("diag", false); set(v) = p.edit().putBoolean("diag", v).apply()
     var uid: String get() = p.getString("uid", "")!!; set(v) = p.edit().putString("uid", v).apply()
     var email: String get() = p.getString("email", "")!!; set(v) = p.edit().putString("email", v).apply()
+    var colorIdle: Int get() = p.getInt("c_idle", 0xFF4F46E5.toInt()); set(v) = p.edit().putInt("c_idle", v).apply()
+    var colorRec: Int get() = p.getInt("c_rec", 0xFFE11D48.toInt()); set(v) = p.edit().putInt("c_rec", v).apply()
+    var colorBusy: Int get() = p.getInt("c_busy", 0xFFF59E0B.toInt()); set(v) = p.edit().putInt("c_busy", v).apply()
+    var colorDone: Int get() = p.getInt("c_done", 0xFF16A34A.toInt()); set(v) = p.edit().putInt("c_done", v).apply()
     var vibrate: Boolean get() = p.getBoolean("vib", true); set(v) = p.edit().putBoolean("vib", v).apply()
 
     fun key(provider: String): String = (keys.getString(provider, "") ?: "").filter { it.code in 33..126 }

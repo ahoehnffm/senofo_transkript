@@ -13,37 +13,29 @@ class AccountActivity : Activity() {
     private lateinit var cloud: Cloud
     private lateinit var box: LinearLayout
     private lateinit var info: TextView
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun btn(t: String, f: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#4F46E5")); setOnClickListener { f() }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) } }
+    private lateinit var ui: Ui
 
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); s = Settings(this); cloud = Cloud(s, StatsDb(this))
-        box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(24), dp(20), dp(24)) }
-        setContentView(ScrollView(this).apply { addView(box) }); build()
+        super.onCreate(b); s = Settings(this); cloud = Cloud(s, StatsDb(this)); ui = Ui(this, s.colorIdle)
+        box = ui.page(); build()
     }
 
     private fun build() {
         box.removeAllViews()
-        box.addView(TextView(this).apply { text = "Konto"; textSize = 26f; setTextColor(Color.parseColor("#4F46E5")) })
-        box.addView(TextView(this).apply { text = "Optional. Mit Konto wird die Statistik (nur Zahlen, keine Texte) über alle Geräte zusammengeführt – Desktop und Handy."; setTextColor(Color.DKGRAY); setPadding(0, dp(6), 0, dp(10)) })
-        info = TextView(this).apply { setPadding(0, dp(8), 0, 0) }
+        box.addView(ui.title("Konto", "Optional. Mit Konto wird die Statistik (nur Zahlen, keine Texte) über Desktop und Handy zusammengeführt."))
+        info = TextView(this).apply { setPadding(0, ui.dp(10), 0, 0); setTextColor(ui.text); textSize = 14f }
         if (cloud.loggedIn) {
-            box.addView(TextView(this).apply { text = "Angemeldet als ${s.email}"; textSize = 16f })
-            box.addView(btn("Jetzt synchronisieren") { run { val (u, d) = cloud.sync(); "Synchronisiert ($u hochgeladen, $d geprüft)." } })
-            box.addView(btn("Abmelden") { cloud.signOut(); build() })
+            box.addView(ui.card(ui.label("Angemeldet als ${s.email}"),
+                ui.button("Jetzt synchronisieren", true) { run { val (u, d) = cloud.sync(); "Synchronisiert ($u hochgeladen, $d geprüft)." } },
+                ui.button("Abmelden") { cloud.signOut(); build() }, info))
         } else {
-            val email = EditText(this).apply { hint = "E-Mail"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; setSingleLine() }
-            val pw = EditText(this).apply { hint = "Passwort"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; setSingleLine() }
-            box.addView(email); box.addView(pw)
-            fun e() = email.text.toString().trim()
-            box.addView(btn("Anmelden") { if (e().isEmpty() || pw.text.isEmpty()) info.text = "Bitte E-Mail und Passwort eintragen." else
-                run { cloud.signIn(e(), pw.text.toString()); cloud.sync(); "Angemeldet und synchronisiert." } })
-            box.addView(btn("Registrieren") { if (e().isEmpty() || pw.text.isEmpty()) info.text = "Bitte E-Mail und Passwort eintragen." else
-                run { if (cloud.signUp(e(), pw.text.toString())) { cloud.sync(); "Konto angelegt und angemeldet." } else "Konto angelegt. Bitte die E-Mail bestätigen, dann anmelden." } })
-            box.addView(btn("Passwort vergessen") { if (e().isEmpty()) info.text = "Bitte E-Mail eintragen." else run { cloud.reset(e()); "Mail zum Zurücksetzen gesendet." } })
+            var em = ""; var pw = ""
+            fun ok() = if (em.trim().isEmpty() || pw.isEmpty()) { info.text = "Bitte E-Mail und Passwort eintragen."; false } else true
+            box.addView(ui.card(ui.edit("E-Mail") { em = it }, ui.edit("Passwort", "", true) { pw = it },
+                ui.button("Anmelden", true) { if (ok()) run { cloud.signIn(em.trim(), pw); cloud.sync(); "Angemeldet und synchronisiert." } },
+                ui.button("Registrieren") { if (ok()) run { if (cloud.signUp(em.trim(), pw)) { cloud.sync(); "Konto angelegt und angemeldet." } else "Konto angelegt. Bitte die E-Mail bestätigen, dann anmelden." } },
+                ui.button("Passwort vergessen") { if (em.isBlank()) info.text = "Bitte E-Mail eintragen." else run { cloud.reset(em.trim()); "Mail zum Zurücksetzen gesendet." } }, info))
         }
-        box.addView(info)
     }
 
     private fun run(work: () -> String) {
