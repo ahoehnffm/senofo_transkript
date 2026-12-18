@@ -1,5 +1,8 @@
 # Änderungen
 
+## Android 0.4.0
+- Eigene Tonfälle anlegen, bearbeiten, duplizieren, löschen (Standard-Tonfälle bleiben, nur zurücksetzbar); Teil der Sicherung.
+
 ## Android 0.3.0
 - Update-Funktion: "Nach Updates suchen", automatische Prüfung (nie/täglich/wöchentlich/monatlich), Installation per Button. Nur Versionsabfrage gegen das Release `android-latest`.
 

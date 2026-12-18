@@ -17,6 +17,13 @@ class MainActivity : Activity() {
     private lateinit var iconSwitch: Switch
     private lateinit var toneEdit: EditText
     private lateinit var toneBox: LinearLayout
+    private lateinit var toneReset: Button
+    private fun askName(title: String, def: String, then: (String) -> Unit) {
+        val et = EditText(this).apply { hint = "Name"; setText(def); setSingleLine() }
+        android.app.AlertDialog.Builder(this).setTitle(title).setView(et).setPositiveButton("OK") { _, _ ->
+            val n = et.text.toString().trim()
+            if (n.isEmpty() || n in s.allTones()) toast("Name leer oder schon vergeben.") else then(n) }.setNegativeButton("Abbrechen", null).show()
+    }
     private lateinit var toneToggle: Button
     private lateinit var updStatus: TextView
     private lateinit var updInstall: Button
@@ -49,7 +56,13 @@ class MainActivity : Activity() {
         toneEdit = ui.edit("Prompt für diesen Tonfall", s.tonePrompt(s.tone)) { s.setTonePrompt(s.tone, it) }.apply { setSingleLine(false); minLines = 3; gravity = android.view.Gravity.TOP }
         toneBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE
             addView(toneEdit)
-            addView(ui.button("Auf Standard zurücksetzen") { s.setTonePrompt(s.tone, ""); toneEdit.setText(s.tonePrompt(s.tone)) }) }
+            toneReset = ui.button(if (s.isCustom(s.tone)) "Diesen Tonfall löschen" else "Auf Standard zurücksetzen") {
+                if (s.isCustom(s.tone)) android.app.AlertDialog.Builder(this@MainActivity).setTitle("Tonfall \"${s.tone}\" löschen?")
+                    .setPositiveButton("Löschen") { _, _ -> s.deleteCustomTone(s.tone); recreate() }.setNegativeButton("Abbrechen", null).show()
+                else { s.setTonePrompt(s.tone, ""); toneEdit.setText(s.tonePrompt(s.tone)) } }
+            addView(toneReset)
+            addView(ui.button("Neuer Tonfall (leer)") { askName("Neuer Tonfall", "") { n -> s.addCustomTone(n, "Beschreibe hier den gewünschten Stil."); s.tone = n; recreate() } })
+            addView(ui.button("Tonfall duplizieren") { askName("Kopie von \"${s.tone}\"", "") { n -> s.addCustomTone(n, s.tonePrompt(s.tone)); s.tone = n; recreate() } }) }
         toneToggle = ui.button("Prompt bearbeiten ▾") {
             val open = toneBox.visibility != android.view.View.VISIBLE
             toneBox.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
@@ -79,7 +92,7 @@ class MainActivity : Activity() {
         r.addView(ui.card(
             ui.label("Spracherkennung"), ui.spinner(ASR_PROVIDERS, s.asr) { s.asr = it },
             ui.label("Textpolitur (KI)"), ui.spinner(POLISH_PROVIDERS, s.polish) { s.polish = it },
-            ui.label("Tonfall"), ui.spinner(TONES.keys.toList(), s.tone) { s.tone = it; toneEdit.setText(s.tonePrompt(it)) },
+            ui.label("Tonfall"), ui.spinner(s.allTones(), s.tone) { s.tone = it; toneEdit.setText(s.tonePrompt(it)); toneReset.text = if (s.isCustom(it)) "Diesen Tonfall löschen" else "Auf Standard zurücksetzen" },
             toneToggle, toneBox,
             ui.label("Sprache (de, en … leer = automatisch)"), ui.edit("de", s.language) { s.language = it.trim() },
             ui.label("Wörterbuch"), ui.hint("Schreibweisen, durch Komma getrennt"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { s.dictionary = it }))

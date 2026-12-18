@@ -43,9 +43,23 @@ class Settings(val ctx: Context) {
     var colorRec: Int get() = p.getInt("c_rec", 0xFFE11D48.toInt()); set(v) = p.edit().putInt("c_rec", v).apply()
     var colorBusy: Int get() = p.getInt("c_busy", 0xFFF59E0B.toInt()); set(v) = p.edit().putInt("c_busy", v).apply()
     var colorDone: Int get() = p.getInt("c_done", 0xFF16A34A.toInt()); set(v) = p.edit().putInt("c_done", v).apply()
-    /** Eigener Prompt je Tonfall (leer = Standard). */
-    fun tonePrompt(t: String): String = p.getString("tp_$t", null)?.takeIf { it.isNotBlank() } ?: TONES[t] ?: TONES.getValue("neutral")
-    fun setTonePrompt(t: String, v: String) { if (v.isBlank() || v == TONES[t]) p.edit().remove("tp_$t").apply() else p.edit().putString("tp_$t", v).apply() }
+    /** Eigene Tonfälle (Name -> Prompt) als JSON. */
+    fun customTones(): LinkedHashMap<String, String> {
+        val m = LinkedHashMap<String, String>()
+        try { val o = org.json.JSONObject(p.getString("custom_tones", "{}")!!); for (k in o.keys()) m[k] = o.getString(k) } catch (_: Exception) {}
+        return m
+    }
+    private fun saveCustom(m: Map<String, String>) { p.edit().putString("custom_tones", org.json.JSONObject(m).toString()).apply() }
+    fun allTones(): List<String> = TONES.keys.toList() + customTones().keys
+    fun isCustom(t: String) = customTones().containsKey(t)
+    fun addCustomTone(name: String, prompt: String) { val m = customTones(); m[name] = prompt; saveCustom(m) }
+    fun deleteCustomTone(name: String) { val m = customTones(); m.remove(name); saveCustom(m); if (tone == name) tone = "neutral" }
+    /** Prompt je Tonfall: eigener Tonfall, geänderter Standard-Tonfall oder Standard. */
+    fun tonePrompt(t: String): String = customTones()[t] ?: p.getString("tp_$t", null)?.takeIf { it.isNotBlank() } ?: TONES[t] ?: TONES.getValue("neutral")
+    fun setTonePrompt(t: String, v: String) {
+        if (isCustom(t)) { addCustomTone(t, v); return }
+        if (v.isBlank() || v == TONES[t]) p.edit().remove("tp_$t").apply() else p.edit().putString("tp_$t", v).apply()
+    }
     var updInterval: String get() = p.getString("upd_int", "weekly")!!; set(v) = p.edit().putString("upd_int", v).apply()
     var updLast: Long get() = p.getLong("upd_last", 0); set(v) = p.edit().putLong("upd_last", v).apply()
     var updAvailable: Long get() = p.getLong("upd_av", 0); set(v) = p.edit().putLong("upd_av", v).apply()
