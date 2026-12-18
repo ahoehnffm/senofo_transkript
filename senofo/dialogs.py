@@ -71,7 +71,13 @@ class SettingsDialog(QDialog):
         self.theme = self._combo([("System", "system"), ("Hell", "light"), ("Dunkel", "dark")], self.cfg.theme)
         self.accent = QLineEdit(self.cfg.accent)
         f3.addRow("Design", self.theme); f3.addRow("Akzentfarbe (#rrggbb)", self.accent); l3.addLayout(f3)
-        return self._wrap(c1, c2, c3)
+        c4, l4 = card("Updates", "Prüft nur die Versionsnummer im GitHub-Repo, sendet sonst nichts. Token nur nötig, falls das Repo privat bleibt (Leserecht).")
+        f4 = QFormLayout()
+        self.upd = self._combo([("Nie", "never"), ("Täglich", "daily"), ("Wöchentlich", "weekly"), ("Monatlich", "monthly")], self.cfg.update_interval)
+        self.gh = QLineEdit(); self.gh.setEchoMode(QLineEdit.Password)
+        self.gh.setPlaceholderText("gespeichert" if C.get_key("github") else "optional: GitHub-Token")
+        f4.addRow("Automatisch prüfen", self.upd); f4.addRow("GitHub-Token", self.gh); l4.addLayout(f4)
+        return self._wrap(c1, c2, c3, c4)
 
     def _wwarn_update(self):
         self.wwarn.setVisible(self.wmodel.currentData() in ("small", "medium"))
@@ -174,6 +180,9 @@ class SettingsDialog(QDialog):
         c.dictionary = [x.strip() for x in self.dict_edit.toPlainText().splitlines() if x.strip()]
         for p in self.key_edits:
             self._store_key(p)
+        c.update_interval = self.upd.currentData()
+        if self.gh.text().strip():
+            C.set_key("github", self.gh.text().strip())
         c.first_run = False
         c.save(); self.saved.emit(); self.accept()
 

@@ -4,7 +4,7 @@ from PySide6.QtCore import QObject, Signal, QTimer, Qt
 from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor, QAction
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QMessageBox
 import logging
-from . import theme, history, sounds, paste, stats, cloud as cloudmod
+from . import updater, theme, history, sounds, paste, stats, cloud as cloudmod
 from .config import CONF_DIR, CONF_FILE, get_key
 from . import __version__
 from .config import Config
@@ -27,6 +27,8 @@ log = logging.getLogger('senofo')
 ICONS = {"ready": "#6366f1", "recording": "#ef4444", "processing": "#f59e0b", "error": "#eab308", "paused": "#9ca3af"}
 
 class Bridge(QObject):          # Thread -> UI
+    upd = Signal(object, bool, str)   # neue Version | None, manuell, Fehlertext
+    upd_done = Signal(bool, str)
     press = Signal(str); release = Signal(str); level = Signal(float)
     result = Signal(object, bool); fail = Signal(str)
 
@@ -49,6 +51,10 @@ class App:
         self.hk = HotkeyManager(lambda n: self.b.press.emit(n), lambda n: self.b.release.emit(n))
         self._bind()
         self.tray = QSystemTrayIcon(dot_icon(ICONS["ready"])); self.tray.setToolTip(f"Senofo Transkript v{__version__}"); self._menu(); self.tray.show()
+        self.b.upd.connect(self.on_update_result); self.b.upd_done.connect(self.on_update_done)
+        self.upd_busy = False
+        self._upd_timer = QTimer(); self._upd_timer.timeout.connect(self.auto_update_check)
+        self._upd_timer.start(6 * 3600 * 1000); QTimer.singleShot(45000, self.auto_update_check)
         if self.cfg.first_run:
             QTimer.singleShot(300, self.open_settings)
 
@@ -158,6 +164,7 @@ class App:
         m.addAction("Konto …").triggered.connect(lambda *_: self.open_account())
         m.addAction("Statistik …").triggered.connect(lambda *_: self.open_stats())
         m.addAction("Verlauf …").triggered.connect(lambda *_: self.open_history())
+        m.addAction("Nach Updates suchen …").triggered.connect(lambda *_: self.check_updates(True))
         m.addAction("Pausiert" if self.paused else "Pausieren").triggered.connect(lambda *_: self.toggle_pause())
         m.addSeparator(); m.addAction("Beenden").triggered.connect(lambda *_: self.qt.quit())
 
@@ -191,6 +198,45 @@ class App:
             try: self.cloud.sync()
             except Exception as e: log.warning("Sync: %s", e)
         threading.Thread(target=w, daemon=True).start()
+
+    # --- Updates
+    def auto_update_check(self):
+        if updater.due(self.cfg):
+            self.check_updates(False)
+
+    def check_updates(self, manual=True):
+        if self.upd_busy: return
+        self.upd_busy = True
+        def w():
+            try: self.b.upd.emit(updater.check(self.cfg), manual, "")
+            except Exception as e: self.b.upd.emit(None, manual, str(e) or e.__class__.__name__)
+        threading.Thread(target=w, daemon=True).start()
+
+    def on_update_result(self, v, manual, err):
+        self.upd_busy = False
+        if err:
+            log.warning("Update-Prüfung: %s", err)
+            return QMessageBox.warning(None, "Update", f"Prüfung fehlgeschlagen:\n{err}") if manual else None
+        if not v:
+            return QMessageBox.information(None, "Update", f"Du hast die neueste Version ({__version__}).") if manual else None
+        box = QMessageBox(QMessageBox.Question, "Update verfügbar", f"Neue Version {v} (installiert: {__version__}).\nJetzt installieren? Einstellungen und Keys bleiben erhalten, die App startet neu.")
+        yes = box.addButton("Jetzt installieren", QMessageBox.AcceptRole); box.addButton("Später", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is yes:
+            self.set_state("processing", "Update wird installiert …")
+            self.upd_busy = True
+            def w():
+                try: self.b.upd_done.emit(*updater.install())
+                except Exception as e: self.b.upd_done.emit(False, str(e))
+            threading.Thread(target=w, daemon=True).start()
+
+    def on_update_done(self, ok, msg):
+        self.upd_busy = False; self.set_state("ready")
+        if ok:
+            log.info("Update installiert, Neustart"); updater.restart()
+        else:
+            log.error("Update fehlgeschlagen: %s", msg)
+            QMessageBox.warning(None, "Update fehlgeschlagen", msg)
 
     def open_account(self):
         from .account import AccountDialog

@@ -1,6 +1,6 @@
 [project]
 name = "senofo-transkript"
-version = "0.3.1"
+version = "0.4.0"
 description = "Senofo Transkript – Diktier-Tool (Linux/X11)"
 requires-python = ">=3.10"
 dependencies = ["PySide6-Essentials", "sounddevice", "numpy", "keyring", "pynput", "httpx", "faster-whisper"]

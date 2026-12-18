@@ -26,3 +26,6 @@ Nicht getestet im Livebetrieb: echtes Mikrofon, Hotkey unter echtem X11, Einfüg
 Tray → „Konto …“ (optional: Registrieren/Anmelden/Passwort vergessen) und „Statistik …“ (Wörter heute/Woche/Monat/gesamt, Diagramm).
 Ohne Konto zählt nur dieses Gerät, offline. Beim Anmelden werden bisher anonyme Zähler dem Konto zugeordnet und mit Supabase synchronisiert
 (Tabelle `senofo_usage_events`, RLS, nur Zahlen). Statistik zeigt mit Konto alle Geräte. Passwort wird nie gespeichert, nur das Refresh-Token.
+
+## Updates
+Tray → „Nach Updates suchen …“ oder automatisch (Einstellungen → Updates: nie/täglich/wöchentlich/monatlich, Standard wöchentlich). Es wird nur die Versionsnummer im GitHub-Repo abgefragt. Bei privatem Repo in den Einstellungen einen GitHub-Token (nur Leserecht) eintragen. Installation per pip in die App-venv; Einstellungen und Keys bleiben erhalten.

@@ -240,3 +240,23 @@ def test_cloud_error_messages(monkeypatch):
         def json(self): return {"error_description": "Invalid login credentials"}
     monkeypatch.setattr(httpx, "request", lambda *a, **k: R())
     with pytest.raises(cloud.CloudError, match="falsch"): cloud.Cloud(Config()).sign_in("a", "b")
+
+def test_updater_versions_and_due(tmp_path, monkeypatch):
+    from senofo import updater as U
+    assert U.is_newer("0.4.0", "0.3.1") and U.is_newer("0.10.0", "0.9.9")
+    assert not U.is_newer("0.3.1", "0.3.1") and not U.is_newer("x", "0.3.1")
+    c = Config(); c.update_interval = "weekly"; c.update_last_check = 1000
+    assert not U.due(c, now=1000 + 6 * 86400) and U.due(c, now=1000 + 7 * 86400)
+    c.update_interval = "never"; assert not U.due(c, now=10**9)
+
+def test_updater_check(tmp_path, monkeypatch):
+    from senofo import updater as U
+    monkeypatch.setattr(C, "CONF_FILE", tmp_path / "c.json"); monkeypatch.setattr(U, "get_key", lambda p: "")
+    class R:
+        status_code = 200; text = '__version__ = "9.9.9"\n'
+        def raise_for_status(self): pass
+    monkeypatch.setattr(U.httpx, "get", lambda *a, **k: R())
+    c = Config(); saved = []; monkeypatch.setattr(Config, "save", lambda self, p=None: saved.append(1))
+    assert U.check(c, now=5) == "9.9.9" and c.update_last_check == 5 and saved
+    R.status_code = 404
+    with pytest.raises(RuntimeError): U.latest_version()
