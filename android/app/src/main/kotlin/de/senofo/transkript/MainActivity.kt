@@ -17,7 +17,31 @@ class MainActivity : Activity() {
     private lateinit var iconSwitch: Switch
     private lateinit var toneEdit: EditText
     private lateinit var toneBox: LinearLayout
+    private lateinit var toneReset: Button
+    private fun askName(title: String, def: String, then: (String) -> Unit) {
+        val et = EditText(this).apply { hint = "Name"; setText(def); setSingleLine() }
+        android.app.AlertDialog.Builder(this).setTitle(title).setView(et).setPositiveButton("OK") { _, _ ->
+            val n = et.text.toString().trim()
+            if (n.isEmpty() || n in s.allTones()) toast("Name leer oder schon vergeben.") else then(n) }.setNegativeButton("Abbrechen", null).show()
+    }
     private lateinit var toneToggle: Button
+    private lateinit var updStatus: TextView
+    private lateinit var updInstall: Button
+    private fun showUpd(msg: String = "") {
+        val av = s.updAvailable > Updater.current(this)
+        updStatus.text = "Version ${Updater.versionName(this)} (Build ${Updater.current(this)})" + (if (av) "\nNeue Version verfügbar (Build ${s.updAvailable})." else "") + (if (msg.isNotEmpty()) "\n$msg" else "")
+        updInstall.visibility = if (av) android.view.View.VISIBLE else android.view.View.GONE
+    }
+    private fun checkNow() {
+        showUpd("Prüfe …")
+        Thread { val m = try { if (Updater.check(this, s) != null) "" else "Du hast die neueste Version." } catch (e: ProviderError) { "Fehler: ${e.message}" } catch (e: Exception) { "Fehler: ${e.javaClass.simpleName}" }
+            runOnUiThread { showUpd(m) } }.start()
+    }
+    private fun installUpdate() {
+        if (!Updater.canInstall(this)) { toast("Bitte \"Aus dieser Quelle installieren\" erlauben, dann erneut drücken."); Updater.openInstallSettings(this); return }
+        Thread { try { val f = Updater.download(this, s.updUrl) { p -> runOnUiThread { showUpd("Lade … $p %") } }; runOnUiThread { showUpd("Installiere …") }; Updater.install(this, f) }
+            catch (e: ProviderError) { runOnUiThread { showUpd("Fehler: ${e.message}") } } catch (e: Exception) { runOnUiThread { showUpd("Fehler: ${e.javaClass.simpleName}") } } }.start()
+    }
     private var pendingPw = ""
     private var guard = false
 
@@ -32,7 +56,13 @@ class MainActivity : Activity() {
         toneEdit = ui.edit("Prompt für diesen Tonfall", s.tonePrompt(s.tone)) { s.setTonePrompt(s.tone, it) }.apply { setSingleLine(false); minLines = 3; gravity = android.view.Gravity.TOP }
         toneBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE
             addView(toneEdit)
-            addView(ui.button("Auf Standard zurücksetzen") { s.setTonePrompt(s.tone, ""); toneEdit.setText(s.tonePrompt(s.tone)) }) }
+            toneReset = ui.button(if (s.isCustom(s.tone)) "Diesen Tonfall löschen" else "Auf Standard zurücksetzen") {
+                if (s.isCustom(s.tone)) android.app.AlertDialog.Builder(this@MainActivity).setTitle("Tonfall \"${s.tone}\" löschen?")
+                    .setPositiveButton("Löschen") { _, _ -> s.deleteCustomTone(s.tone); recreate() }.setNegativeButton("Abbrechen", null).show()
+                else { s.setTonePrompt(s.tone, ""); toneEdit.setText(s.tonePrompt(s.tone)) } }
+            addView(toneReset)
+            addView(ui.button("Neuer Tonfall (leer)") { askName("Neuer Tonfall", "") { n -> s.addCustomTone(n, "Beschreibe hier den gewünschten Stil."); s.tone = n; recreate() } })
+            addView(ui.button("Tonfall duplizieren") { askName("Kopie von \"${s.tone}\"", "") { n -> s.addCustomTone(n, s.tonePrompt(s.tone)); s.tone = n; recreate() } }) }
         toneToggle = ui.button("Prompt bearbeiten ▾") {
             val open = toneBox.visibility != android.view.View.VISIBLE
             toneBox.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
@@ -62,7 +92,7 @@ class MainActivity : Activity() {
         r.addView(ui.card(
             ui.label("Spracherkennung"), ui.spinner(ASR_PROVIDERS, s.asr) { s.asr = it },
             ui.label("Textpolitur (KI)"), ui.spinner(POLISH_PROVIDERS, s.polish) { s.polish = it },
-            ui.label("Tonfall"), ui.spinner(TONES.keys.toList(), s.tone) { s.tone = it; toneEdit.setText(s.tonePrompt(it)) },
+            ui.label("Tonfall"), ui.spinner(s.allTones(), s.tone) { s.tone = it; toneEdit.setText(s.tonePrompt(it)); toneReset.text = if (s.isCustom(it)) "Diesen Tonfall löschen" else "Auf Standard zurücksetzen" },
             toneToggle, toneBox,
             ui.label("Sprache (de, en … leer = automatisch)"), ui.edit("de", s.language) { s.language = it.trim() },
             ui.label("Wörterbuch"), ui.hint("Schreibweisen, durch Komma getrennt"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { s.dictionary = it }))
@@ -72,6 +102,17 @@ class MainActivity : Activity() {
         val res = TextView(this).apply { textSize = 13f; setTextColor(ui.sub); setTextIsSelectable(true); setPadding(0, ui.dp(8), 0, 0) }
         val tests = KEY_PROVIDERS.map { p -> ui.button("$p testen") { res.text = "teste $p …"; Thread { val t = Providers.test(s, p); runOnUiThread { res.text = t } }.start() } }
         r.addView(ui.card(*keyViews.toTypedArray(), ui.hint("Verschlüsselt auf dem Gerät gespeichert."), *tests.toTypedArray(), res))
+
+        r.addView(ui.section("Updates"))
+        updStatus = TextView(this).apply { textSize = 14f; setTextColor(ui.ink); setPadding(0, ui.dp(4), 0, ui.dp(4)) }
+        updInstall = ui.button("Jetzt installieren", true) { installUpdate() }
+        r.addView(ui.card(updStatus,
+            ui.button("Nach Updates suchen") { checkNow() }, updInstall,
+            ui.label("Automatisch prüfen"),
+            ui.spinner(UPDATE_INTERVALS.values.toList(), UPDATE_INTERVALS.getValue(s.updInterval)) { v -> s.updInterval = UPDATE_INTERVALS.entries.first { it.value == v }.key; Updater.schedule(this, s) },
+            ui.hint("Es wird nur die Versionsnummer abgefragt. Zum Installieren muss Android einmalig \"Aus dieser Quelle installieren\" für diese App erlauben.")))
+        Updater.schedule(this, s)
+        if (try { Updater.dueNow(s) } catch (_: Throwable) { false }) Thread { try { Updater.check(this, s) } catch (_: Exception) {}; runOnUiThread { showUpd() } }.start()
 
         r.addView(ui.section("Konto & Statistik"))
         r.addView(ui.card(
@@ -125,7 +166,16 @@ class MainActivity : Activity() {
     }
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() { super.onResume(); refresh(); showUpd(); syncTonesBg(true) }
+    override fun onPause() { super.onPause(); syncTonesBg(false) }
+    private var lastToneSync = 0L
+    private fun syncTonesBg(pull: Boolean) {
+        if (s.uid.isEmpty()) return
+        if (!s.tonesDirty() && !(pull && System.currentTimeMillis() - lastToneSync > 60000)) return
+        lastToneSync = System.currentTimeMillis()
+        val ctx = applicationContext
+        Thread { try { Cloud(Settings(ctx), StatsDb(ctx)).syncTones() } catch (_: Exception) {} }.start()
+    }
     override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { refresh() }
 
     private fun refresh() {

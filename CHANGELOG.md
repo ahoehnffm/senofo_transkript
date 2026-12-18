@@ -1,5 +1,14 @@
 # Änderungen
 
+## Android 0.4.1
+- Tonfall-Sync mit dem Konto (Tabelle senofo_tones, Last-write-wins, offline-tauglich, auch geänderte Standard-Tonfälle). Fix: Startabsturz durch fehlende Berechtigung ACCESS_NETWORK_STATE.
+
+## Android 0.4.0
+- Eigene Tonfälle anlegen, bearbeiten, duplizieren, löschen (Standard-Tonfälle bleiben, nur zurücksetzbar); Teil der Sicherung.
+
+## Android 0.3.0
+- Update-Funktion: "Nach Updates suchen", automatische Prüfung (nie/täglich/wöchentlich/monatlich), Installation per Button. Nur Versionsabfrage gegen das Release `android-latest`.
+
 ## Linux 0.6.0
 - Tonfälle (eigene, geänderte, gelöschte) werden pro Konto geräteübergreifend synchronisiert (Tabelle senofo_tones, last-write-wins, offline-tauglich). Schnittstelle: TONE_SYNC.md.
 

@@ -91,6 +91,46 @@ class Cloud(private val s: Settings, private val db: StatsDb) {
             if (a.length() < 1000) break
             start += 1000
         }
+        syncTones()
         return up to down
+    }
+
+    /** Tonfall-Sync (Tabelle senofo_tones): Pull, Last-write-wins über updated_at, dirty hochladen. Tombstones bleiben. */
+    fun syncTones() {
+        ensure(); val uid = s.uid
+        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        synchronized(Settings.LOCK) {
+            var meta = s.toneMeta()
+            if (s.tonesUid != uid) { meta = JSONObject(); s.tonesUid = uid }
+            for (n in s.customTones().keys + TONES.keys.filter { s.tonePrompt(it) != TONES[it] })
+                if (!meta.has(n)) meta.put(n, JSONObject().put("t", 0).put("deleted", false).put("dirty", true))
+            s.saveToneMeta(meta)
+        }
+        val rows = JSONArray(req("GET", "/rest/v1/senofo_tones?select=name,prompt,deleted,updated_at"))
+        val push = JSONArray(); val sent = HashMap<String, Long>()
+        synchronized(Settings.LOCK) {
+            val meta = s.toneMeta()
+            for (i in 0 until rows.length()) {
+                val r = rows.getJSONObject(i); val n = r.getString("name")
+                val t = java.time.OffsetDateTime.parse(r.getString("updated_at")).toInstant().toEpochMilli()
+                val m = meta.optJSONObject(n); if (m != null && m.optLong("t") >= t) continue
+                val del = r.getBoolean("deleted")
+                s.rawSetTone(n, if (del) null else r.getString("prompt"))
+                meta.put(n, JSONObject().put("t", t).put("deleted", del).put("dirty", false))
+            }
+            if (s.tone !in s.allTones()) s.tone = "neutral"
+            for (n in meta.keys()) { val m = meta.getJSONObject(n); if (m.optBoolean("dirty")) {
+                val del = m.optBoolean("deleted"); sent[n] = m.optLong("t")
+                push.put(JSONObject().put("name", n).put("prompt", if (del) "" else s.tonePrompt(n)).put("deleted", del).put("updated_at", iso.format(Date(m.optLong("t"))))) } }
+            s.saveToneMeta(meta)
+        }
+        if (push.length() > 0) {
+            req("POST", "/rest/v1/senofo_tones?on_conflict=user_id,name", push.toString(), true, mapOf("Prefer" to "resolution=merge-duplicates,return=minimal"))
+            synchronized(Settings.LOCK) {
+                val meta = s.toneMeta()
+                for ((n, t) in sent) meta.optJSONObject(n)?.let { if (it.optLong("t") == t) it.put("dirty", false) }
+                s.saveToneMeta(meta)
+            }
+        }
     }
 }
