@@ -58,6 +58,21 @@ class MainActivity : Activity() {
         ui = Ui(this, s.colorIdle)
         val r = ui.page()
         r.addView(ui.title("Senofo Transkript", "Icon gedrückt halten = aufnehmen, loslassen = einfügen."))
+        val tabNames = listOf("Start", "Icon", "Anbieter", "Tonfall", "Konto", "System")
+        val pg = Array(tabNames.size) { LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } }
+        val tabBtns = ArrayList<Button>()
+        fun selectTab(i: Int) {
+            s.p.edit().putInt("tab", i).apply()
+            pg.forEachIndexed { k, p -> p.visibility = if (k == i) android.view.View.VISIBLE else android.view.View.GONE }
+            tabBtns.forEachIndexed { k, b -> val on = k == i
+                b.setTextColor(if (on) android.graphics.Color.WHITE else ui.ink); b.background = ui.rounded(if (on) ui.accent else ui.cardBg, 20, if (on) ui.accent else ui.line) }
+        }
+        r.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; setPadding(0, ui.dp(4), 0, ui.dp(4))
+            addView(LinearLayout(this@MainActivity).apply { tabNames.forEachIndexed { i, n ->
+                val b = Button(this@MainActivity).apply { text = n; isAllCaps = false; textSize = 14f; stateListAnimator = null; setPadding(ui.dp(18), 0, ui.dp(18), 0)
+                    layoutParams = LinearLayout.LayoutParams(-2, ui.dp(40)).apply { marginEnd = ui.dp(8) }; setOnClickListener { selectTab(i) } }
+                tabBtns.add(b); addView(b) } }) })
+        pg.forEach { r.addView(it) }
 
         // Tonfall-Prompt (eingeklappt)
         toneEdit = ui.edit("Prompt für diesen Tonfall", s.tonePrompt(s.tone)) { s.setTonePrompt(s.tone, it) }.apply { setSingleLine(false); minLines = 3; gravity = android.view.Gravity.TOP }
@@ -78,19 +93,19 @@ class MainActivity : Activity() {
             cell(ui.button("Duplizieren") { askName("Kopie von \"${s.tone}\"", "") { n -> s.addCustomTone(n, s.tonePrompt(s.tone)); s.tone = n; recreate() } })
             cell(toneDel, true) }
         toneDel.alpha = if (s.isCustom(s.tone)) 1f else 0.4f
-        // Status + Start
+        // Status + Start (Tab Start)
         status = TextView(this).apply { textSize = 14f; setTextColor(ui.ink); setLineSpacing(0f, 1.3f) }
         iconSwitch = ui.switchRow("Schwebendes Icon aktiv", OverlayService.running) { on -> if (!guard) toggle(on) }
-        r.addView(ui.card(status, iconSwitch))
+        pg[0].addView(ui.card(status, iconSwitch))
 
-        r.addView(ui.section("Einrichtung"))
-        r.addView(ui.card(
+        pg[0].addView(ui.section("Einrichtung"))
+        pg[0].addView(ui.card(
             ui.button("1 · Mikrofon & Benachrichtigungen erlauben") { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), 1) },
             ui.button("2 · Über anderen Apps einblenden") { startActivity(Intent(AS.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },
             ui.button("3 · Bedienungshilfe aktivieren (zum Einfügen)") { startActivity(Intent(AS.ACTION_ACCESSIBILITY_SETTINGS)) }))
 
-        r.addView(ui.section("Aussehen des Icons"))
-        r.addView(ui.card(
+        pg[1].addView(ui.section("Aussehen des Icons"))
+        pg[1].addView(ui.card(
             ui.slider("Größe", 32, 120, s.iconSizeDp, " dp") { s.iconSizeDp = it },
             ui.slider("Sichtbarkeit", 20, 100, s.iconAlpha, " %") { s.iconAlpha = it },
             ui.colorRow("Farbe (bereit)", s.colorIdle) { s.colorIdle = it },
@@ -99,25 +114,30 @@ class MainActivity : Activity() {
             ui.colorRow("Farbe bei Erfolg", s.colorDone) { s.colorDone = it },
             ui.switchRow("Vibration", s.vibrate) { s.vibrate = it }))
 
-        r.addView(ui.section("Anbieter & Text"))
-        r.addView(ui.card(
+        pg[2].addView(ui.section("Erkennung & Politur"))
+        pg[2].addView(ui.card(
             ui.label("Spracherkennung"), ui.spinner(ASR_PROVIDERS, s.asr) { s.asr = it },
             ui.label("Textpolitur (KI)"), ui.spinner(POLISH_PROVIDERS, s.polish) { s.polish = it },
-            ui.label("Tonfall"), ui.spinner(s.allTones(), s.tone) { s.tone = it; toneEdit.setText(s.tonePrompt(it)); toneReset.text = if (s.isCustom(it)) "Diesen Tonfall löschen" else "Auf Standard zurücksetzen"; toneDel.alpha = if (s.isCustom(it)) 1f else 0.4f },
-            toneActions, toneToggle, toneBox,
-            ui.label("Sprache (de, en … leer = automatisch)"), ui.edit("de", s.language) { s.language = it.trim() },
-            ui.label("Wörterbuch"), ui.hint("Schreibweisen, durch Komma getrennt"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { s.dictionary = it }))
+            ui.label("Sprache (de, en … leer = automatisch)"), ui.edit("de", s.language) { s.language = it.trim() }))
 
-        r.addView(ui.section("API-Keys"))
+        pg[3].addView(ui.section("Tonfall"))
+        pg[3].addView(ui.card(
+            ui.label("Tonfall"), ui.spinner(s.allTones(), s.tone) { s.tone = it; toneEdit.setText(s.tonePrompt(it)); toneReset.text = if (s.isCustom(it)) "Diesen Tonfall löschen" else "Auf Standard zurücksetzen"; toneDel.alpha = if (s.isCustom(it)) 1f else 0.4f },
+            toneActions, toneToggle, toneBox))
+        pg[3].addView(ui.section("Wörterbuch"))
+        pg[3].addView(ui.card(
+            ui.label("Eigene Schreibweisen"), ui.hint("Schreibweisen, durch Komma getrennt"), ui.edit("z. B. Senofo, ElevenLabs", s.dictionary) { s.dictionary = it }))
+
+        pg[2].addView(ui.section("API-Keys"))
         val keyViews = KEY_PROVIDERS.map { p -> ui.edit(if (s.key(p).isNotEmpty()) "$p: gespeichert (neu eingeben zum Ändern)" else "$p API-Key", "", true) { if (it.isNotBlank()) s.setKey(p, it) } }
         val res = TextView(this).apply { textSize = 13f; setTextColor(ui.sub); setTextIsSelectable(true); setPadding(0, ui.dp(8), 0, 0) }
         val tests = KEY_PROVIDERS.map { p -> ui.button("$p testen") { res.text = "teste $p …"; Thread { val t = Providers.test(s, p); runOnUiThread { res.text = t } }.start() } }
-        r.addView(ui.card(*keyViews.toTypedArray(), ui.hint("Verschlüsselt auf dem Gerät gespeichert."), *tests.toTypedArray(), res))
+        pg[2].addView(ui.card(*keyViews.toTypedArray(), ui.hint("Verschlüsselt auf dem Gerät gespeichert."), *tests.toTypedArray(), res))
 
-        r.addView(ui.section("Updates"))
+        pg[5].addView(ui.section("Updates"))
         updStatus = TextView(this).apply { textSize = 14f; setTextColor(ui.ink); setPadding(0, ui.dp(4), 0, ui.dp(4)) }
         updInstall = ui.button("Jetzt installieren", true) { installUpdate() }
-        r.addView(ui.card(updStatus,
+        pg[5].addView(ui.card(updStatus,
             ui.button("Nach Updates suchen") { checkNow() }, updInstall,
             ui.label("Automatisch prüfen"),
             ui.spinner(UPDATE_INTERVALS.values.toList(), UPDATE_INTERVALS.getValue(s.updInterval)) { v -> s.updInterval = UPDATE_INTERVALS.entries.first { it.value == v }.key; Updater.schedule(this, s) },
@@ -125,19 +145,19 @@ class MainActivity : Activity() {
         Updater.schedule(this, s)
         if (try { Updater.dueNow(s) } catch (_: Throwable) { false }) Thread { try { Updater.check(this, s) } catch (_: Exception) {}; runOnUiThread { showUpd() } }.start()
 
-        r.addView(ui.section("Konto & Statistik"))
-        r.addView(ui.card(
+        pg[4].addView(ui.section("Konto & Statistik"))
+        pg[4].addView(ui.card(
             ui.button(if (s.uid.isEmpty()) "Konto: anmelden / registrieren" else "Konto: ${s.email}") { startActivity(Intent(this, AccountActivity::class.java)) },
             ui.button("Statistik anzeigen", true) { startActivity(Intent(this, StatsActivity::class.java)) }))
 
-        r.addView(ui.section("Sicherung"))
-        r.addView(ui.card(ui.hint("Einstellungen + Keys in eine Datei, mit Passwort verschlüsselt."),
+        pg[5].addView(ui.section("Sicherung"))
+        pg[5].addView(ui.card(ui.hint("Einstellungen + Keys in eine Datei, mit Passwort verschlüsselt."),
             ui.button("Sicherung exportieren") { askPass { pw -> pendingPw = pw
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "senofo-sicherung.snf"), 11) } },
             ui.button("Sicherung importieren") { askPass { pw -> pendingPw = pw
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 12) } }))
 
-        r.addView(ui.section("Diagnose"))
+        pg[5].addView(ui.section("Diagnose"))
         val diagViews = ArrayList<android.view.View>()
         diagViews.add(ui.switchRow("Diagnose anzeigen (Protokoll, Abstürze)", s.showDiag) { s.showDiag = it; recreate() })
         if (s.showDiag) {
@@ -146,7 +166,8 @@ class MainActivity : Activity() {
             diagViews.add(TextView(this).apply { textSize = 10f; setTextColor(ui.sub); setTextIsSelectable(true)
                 text = "Letzte Einfüge-Diagnose: ${InsertService.trace}\n\nAblaufprotokoll:\n${RunLog.read(this@MainActivity)}" })
         }
-        r.addView(ui.card(*diagViews.toTypedArray()))
+        pg[5].addView(ui.card(*diagViews.toTypedArray()))
+        selectTab(s.p.getInt("tab", 0).coerceIn(0, tabNames.size - 1))
     }
 
     private fun askPass(then: (String) -> Unit) {
