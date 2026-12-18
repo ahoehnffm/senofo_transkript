@@ -43,7 +43,7 @@ def _post(url, **kw):
 # ---------- Transcriber ----------
 class LocalWhisper:
     name = "local"
-    def __init__(self, model="small", compute="int8", idle_s=120):
+    def __init__(self, model="base", compute="int8", idle_s=120):
         self.model_name, self.compute, self.idle_s = model, compute, idle_s
         self._m = None; self._last = 0; self._lock = threading.Lock()
         self._timer = None
