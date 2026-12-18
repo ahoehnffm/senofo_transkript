@@ -1,5 +1,8 @@
 # Änderungen
 
+## Android 0.4.1
+- Tonfall-Sync mit dem Konto (Tabelle senofo_tones, Last-write-wins, offline-tauglich, auch geänderte Standard-Tonfälle). Fix: Startabsturz durch fehlende Berechtigung ACCESS_NETWORK_STATE.
+
 ## Android 0.4.0
 - Eigene Tonfälle anlegen, bearbeiten, duplizieren, löschen (Standard-Tonfälle bleiben, nur zurücksetzbar); Teil der Sicherung.
 

@@ -166,7 +166,16 @@ class MainActivity : Activity() {
     }
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
-    override fun onResume() { super.onResume(); refresh(); showUpd() }
+    override fun onResume() { super.onResume(); refresh(); showUpd(); syncTonesBg(true) }
+    override fun onPause() { super.onPause(); syncTonesBg(false) }
+    private var lastToneSync = 0L
+    private fun syncTonesBg(pull: Boolean) {
+        if (s.uid.isEmpty()) return
+        if (!s.tonesDirty() && !(pull && System.currentTimeMillis() - lastToneSync > 60000)) return
+        lastToneSync = System.currentTimeMillis()
+        val ctx = applicationContext
+        Thread { try { Cloud(Settings(ctx), StatsDb(ctx)).syncTones() } catch (_: Exception) {} }.start()
+    }
     override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { refresh() }
 
     private fun refresh() {
