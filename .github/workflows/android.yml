@@ -3,6 +3,8 @@ on:
   push:
     paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,3 +23,10 @@ jobs:
         with:
           name: senofo-transkript-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+      - name: APK als Release-Anhang (android-latest)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk senofo-transkript.apk
+          gh release delete android-latest --cleanup-tag -y --repo "$GITHUB_REPOSITORY" || true
+          gh release create android-latest senofo-transkript.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Android-Build (${GITHUB_SHA::7})" --notes "Automatischer Debug-Build" --repo "$GITHUB_REPOSITORY"
