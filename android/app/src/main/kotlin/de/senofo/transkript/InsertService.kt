@@ -14,7 +14,11 @@ import android.view.accessibility.AccessibilityNodeInfo
 class InsertService : AccessibilityService() {
     companion object {
         @Volatile var instance: InsertService? = null
-        fun insert(text: String): Boolean = instance?.doInsert(text) ?: false
+        var lastError = ""
+        fun insert(text: String): Boolean {
+            val i = instance ?: run { lastError = "Bedienungshilfe nicht aktiv"; return false }
+            return try { i.doInsert(text) } catch (e: Exception) { lastError = e.javaClass.simpleName; false }
+        }
     }
     override fun onServiceConnected() { instance = this }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
@@ -23,12 +27,14 @@ class InsertService : AccessibilityService() {
     override fun onInterrupt() {}
 
     private fun doInsert(text: String): Boolean {
-        val node = findInput() ?: return false
+        val node = findInput() ?: run { lastError = "kein Textfeld fokussiert"; return false }
+        node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val old = try { cm.primaryClip } catch (_: Exception) { null }
         cm.setPrimaryClip(ClipData.newPlainText("senofo", text))
         var ok = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         if (!ok) ok = setText(node, text)
+        if (!ok) lastError = "Feld nimmt keinen Text an"
         Handler(Looper.getMainLooper()).postDelayed({
             try { if (old != null) cm.setPrimaryClip(old) else if (Build_SDK_28) cm.clearPrimaryClip() } catch (_: Exception) {}
         }, 700)
@@ -54,12 +60,21 @@ class InsertService : AccessibilityService() {
     }
 
     private fun findInput(): AccessibilityNodeInfo? {
-        rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { return it }
-        for (w in windows) {
-            if (w.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
-                w.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
-            w.root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { return it }
+        val roots = ArrayList<AccessibilityNodeInfo>()
+        rootInActiveWindow?.let { roots.add(it) }
+        try { for (w in windows) if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) w.root?.let { roots.add(it) } } catch (_: Exception) {}
+        for (r in roots) {
+            r.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { return it }
+            r.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let { if (it.isEditable) return it }
         }
+        for (r in roots) search(r, 0)?.let { return it }
+        return null
+    }
+
+    private fun search(n: AccessibilityNodeInfo?, d: Int): AccessibilityNodeInfo? {
+        if (n == null || d > 25) return null
+        if (n.isEditable && (n.isFocused || n.isAccessibilityFocused)) return n
+        for (i in 0 until n.childCount) search(n.getChild(i), d + 1)?.let { return it }
         return null
     }
 }

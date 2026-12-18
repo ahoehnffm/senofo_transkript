@@ -23,12 +23,15 @@ class Recorder {
         val r = try { AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 8192)) } catch (e: Exception) { return false }
         if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return false }
-        pcm.reset(); rec = r; running = true; r.startRecording()
+        try { r.startRecording() } catch (e: Exception) { r.release(); return false }
+        if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) { r.release(); return false }
+        pcm.reset(); rec = r; running = true
         thread = Thread {
             val buf = ByteArray(4096)
             while (running) {
-                val n = r.read(buf, 0, buf.size)
-                if (n <= 0) continue
+                val n = try { r.read(buf, 0, buf.size) } catch (e: Exception) { -1 }
+                if (n < 0) break
+                if (n == 0) continue
                 synchronized(pcm) { if (pcm.size() < MAX_BYTES) pcm.write(buf, 0, n) }
                 var peak = 0
                 for (i in 0 until n - 1 step 2) peak = maxOf(peak, Math.abs(((buf[i + 1].toInt() shl 8) or (buf[i].toInt() and 0xff)).toShort().toInt()))
@@ -39,11 +42,12 @@ class Recorder {
     }
 
     /** Beendet und liefert WAV (oder null, wenn zu kurz < 0,3 s). */
-    fun stop(): ByteArray? {
+    @Synchronized fun stop(): ByteArray? {
         running = false
-        thread?.join(500)
         try { rec?.stop() } catch (_: Exception) {}
-        rec?.release(); rec = null
+        try { thread?.join(800) } catch (_: Exception) {}
+        try { rec?.release() } catch (_: Exception) {}
+        rec = null; thread = null
         val data = synchronized(pcm) { pcm.toByteArray() }
         if (data.size < RATE * 2 * 3 / 10) return null
         val h = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)

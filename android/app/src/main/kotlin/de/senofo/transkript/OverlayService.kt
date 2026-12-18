@@ -40,6 +40,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         s = Settings(this); wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val ch = "senofo"
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
@@ -87,7 +88,7 @@ class OverlayService : Service() {
     private val touch = object : View.OnTouchListener {
         var dx = 0f; var dy = 0f; var sx = 0; var sy = 0; var moved = false; var recStarted = false
         var downT = 0L
-        val startRec = Runnable { if (!moved) { recStarted = true; startRecording() } }
+        val startRec = Runnable { if (!moved) { recStarted = true; safe { startRecording() } } }
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -106,7 +107,7 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     ui.removeCallbacks(startRec)
                     if (moved) { s.posX = lp.x; s.posY = lp.y }
-                    else if (recStarted) stopRecording(e.action == MotionEvent.ACTION_CANCEL)
+                    else if (recStarted) safe { stopRecording(e.action == MotionEvent.ACTION_CANCEL) }
                     else if (SystemClock.uptimeMillis() - downT < 250 && e.action == MotionEvent.ACTION_UP)
                         startActivity(Intent(this@OverlayService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
@@ -116,6 +117,7 @@ class OverlayService : Service() {
     }
 
     private fun setState(n: St) { st = n; view.state = n; view.invalidate() }
+    private fun safe(f: () -> Unit) { try { f() } catch (e: Throwable) { CrashLog.write(e); try { setState(St.IDLE) } catch (_: Throwable) {} } }
 
     private fun toast(m: String) = ui.post { Toast.makeText(this, m, Toast.LENGTH_LONG).show() }
 
@@ -123,7 +125,8 @@ class OverlayService : Service() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             toast("Mikrofon-Berechtigung fehlt – in der App erteilen."); setState(St.ERR); return }
         if (InsertService.instance == null) toast("Hinweis: Bedienungshilfe nicht aktiv – Einfügen nicht möglich.")
-        if (!rec.start()) { toast("Aufnahme konnte nicht gestartet werden."); setState(St.ERR); return }
+        val okStart = try { rec.start() } catch (e: Throwable) { false }
+        if (!okStart) { toast("Aufnahme konnte nicht gestartet werden (Mikrofon belegt?)."); setState(St.ERR); ui.postDelayed({ if (st == St.ERR) setState(St.IDLE) }, 1500); return }
         buzz(30); setState(St.REC)
         ui.post(pulse)
     }
@@ -131,7 +134,7 @@ class OverlayService : Service() {
         if (st == St.REC) { view.level = rec.level; view.invalidate(); ui.postDelayed(this, 60) } } }
 
     private fun stopRecording(cancel: Boolean) {
-        val wav = rec.stop(); buzz(15)
+        val wav = try { rec.stop() } catch (e: Throwable) { null }; try { buzz(15) } catch (_: Throwable) {}
         if (cancel || wav == null) { setState(St.IDLE); if (!cancel) toast("Zu kurz."); return }
         setState(St.BUSY)
         Thread {
@@ -147,13 +150,13 @@ class OverlayService : Service() {
                     if (!ok) {
                         val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("senofo", t))
-                        toast("Kein Textfeld fokussiert – Text in Zwischenablage.")
+                        toast("Einfügen fehlgeschlagen (${InsertService.lastError}) – Text liegt in der Zwischenablage.")
                     }
                     setState(if (ok) St.DONE else St.ERR)
                     ui.postDelayed({ if (st == St.DONE || st == St.ERR) setState(St.IDLE) }, 1200)
                 }
             } catch (e: ProviderError) { toast(e.message ?: "Fehler"); ui.post { setState(St.ERR); ui.postDelayed({ setState(St.IDLE) }, 1500) } }
-            catch (e: Exception) { toast("Fehler: ${e.javaClass.simpleName}"); ui.post { setState(St.IDLE) } }
+            catch (e: Throwable) { toast("Fehler: ${e.javaClass.simpleName} ${e.message?.take(80)}"); ui.post { setState(St.IDLE) } }
         }.start()
     }
 

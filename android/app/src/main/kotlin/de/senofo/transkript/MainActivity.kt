@@ -45,11 +45,16 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         s = Settings(this)
+        CrashLog.install(this)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(24), dp(20), dp(24)) }
         root.addView(TextView(this).apply { text = "Senofo Transkript"; textSize = 26f; setTextColor(ACC) })
         root.addView(TextView(this).apply { text = "Icon gedrückt halten = aufnehmen, loslassen = einfügen."; setTextColor(Color.DKGRAY) })
         status = TextView(this).apply { setPadding(0, dp(12), 0, 0) }
         root.addView(status)
+        CrashLog.read(this)?.let { c ->
+            root.addView(TextView(this).apply { text = "Letzter Absturz:\n" + c.take(900); textSize = 10f; setTextColor(Color.RED); setTextIsSelectable(true) })
+            root.addView(button("Absturzmeldung löschen") { CrashLog.clear(this); recreate() })
+        }
 
         root.addView(label("Berechtigungen"))
         root.addView(button("1. Mikrofon & Benachrichtigungen erlauben") {
