@@ -37,6 +37,8 @@ class Settings(val ctx: Context) {
     var language: String get() = p.getString("lang", "de")!!; set(v) = p.edit().putString("lang", v).apply()
     var dictionary: String get() = p.getString("dict", "")!!; set(v) = p.edit().putString("dict", v).apply()
     var showDiag: Boolean get() = p.getBoolean("diag", false); set(v) = p.edit().putBoolean("diag", v).apply()
+    var uid: String get() = p.getString("uid", "")!!; set(v) = p.edit().putString("uid", v).apply()
+    var email: String get() = p.getString("email", "")!!; set(v) = p.edit().putString("email", v).apply()
     var vibrate: Boolean get() = p.getBoolean("vib", true); set(v) = p.edit().putBoolean("vib", v).apply()
 
     fun key(provider: String): String = (keys.getString(provider, "") ?: "").filter { it.code in 33..126 }

@@ -67,6 +67,8 @@ class MainActivity : Activity() {
         root.addView(button("3. Bedienungshilfe aktivieren (zum Einfügen)") {
             startActivity(Intent(AS.ACTION_ACCESSIBILITY_SETTINGS)) })
         root.addView(button("Icon starten / beenden") { toggle() })
+        root.addView(button("Statistik") { startActivity(Intent(this, StatsActivity::class.java)) })
+        root.addView(button(if (s.uid.isEmpty()) "Konto (Anmelden / Registrieren)" else "Konto: ${s.email}") { startActivity(Intent(this, AccountActivity::class.java)) })
 
         root.addView(label("Icon-Größe"))
         root.addView(slider(32, 120, s.iconSizeDp) { s.iconSizeDp = it })

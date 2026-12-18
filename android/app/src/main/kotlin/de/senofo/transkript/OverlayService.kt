@@ -152,6 +152,12 @@ class OverlayService : Service() {
                     try { text = Providers.polish(s, text) } catch (e: ProviderError) { toast("Politur fehlgeschlagen (${e.message}) – Rohtext."); }
                 }
                 val t = text
+                try {
+                    val words = t.trim().split(Regex("\\s+")).size
+                    val secs = (wav.size - 44) / 32000.0
+                    StatsDb(this).also { db -> db.record(words, secs, s.asr, s.polish, s.tone, if (s.polish == "none") "raw" else "ai", s.uid)
+                        if (s.uid.isNotEmpty()) try { Cloud(s, db).sync() } catch (_: Exception) {} }
+                } catch (e: Throwable) { RunLog.add("Statistik-Fehler ${e.javaClass.simpleName}") }
                 val ok = InsertService.insert(t); RunLog.add("Einfügen: ${if (ok) "ok" else "FEHLER"} | ${InsertService.trace}")
                 ui.post {
                     if (!ok) {
