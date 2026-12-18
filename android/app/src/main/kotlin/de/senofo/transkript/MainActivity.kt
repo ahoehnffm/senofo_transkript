@@ -93,6 +93,12 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; setSingleLine()
             addTextChangedListener(watch { if (it.isNotBlank()) s.setKey(p, it) })
         })
+        root.addView(label("Sicherung (Einstellungen + Keys, mit Passwort verschlüsselt)"))
+        root.addView(button("Sicherung exportieren") { askPass { pw -> pendingPw = pw
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "senofo-sicherung.snf"), 11) } })
+        root.addView(button("Sicherung importieren") { askPass { pw -> pendingPw = pw
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 12) } })
         root.addView(label("Verbindung testen (Ergebnis erscheint hier)"))
         val res = TextView(this).apply { setTextIsSelectable(true) }
         for (p in KEY_PROVIDERS) root.addView(button("$p testen") {
@@ -106,6 +112,24 @@ class MainActivity : Activity() {
         override fun afterTextChanged(e: android.text.Editable?) { f(e.toString()) }
         override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
         override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+    }
+
+    private var pendingPw = ""
+    private fun askPass(then: (String) -> Unit) {
+        val et = EditText(this).apply { hint = "Passwort"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        android.app.AlertDialog.Builder(this).setTitle("Passwort für die Sicherung").setView(et)
+            .setPositiveButton("OK") { _, _ -> if (et.text.isNotEmpty()) then(et.text.toString()) }.setNegativeButton("Abbrechen", null).show()
+    }
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        val uri = data?.data ?: return
+        if (res != RESULT_OK) return
+        try {
+            if (req == 11) { contentResolver.openOutputStream(uri)!!.use { it.write(Backup.export(s, pendingPw)) }; toast("Sicherung gespeichert.") }
+            if (req == 12) { Backup.import(s, pendingPw, contentResolver.openInputStream(uri)!!.use { it.readBytes() }); toast("Wiederhergestellt."); recreate() }
+        } catch (e: javax.crypto.AEADBadTagException) { toast("Falsches Passwort.") }
+        catch (e: Exception) { toast("Fehler: ${e.message?.take(80)}") }
+        pendingPw = ""
     }
 
     private fun toggle() {
