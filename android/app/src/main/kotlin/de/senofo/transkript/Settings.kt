@@ -46,6 +46,10 @@ class Settings(val ctx: Context) {
     /** Eigener Prompt je Tonfall (leer = Standard). */
     fun tonePrompt(t: String): String = p.getString("tp_$t", null)?.takeIf { it.isNotBlank() } ?: TONES[t] ?: TONES.getValue("neutral")
     fun setTonePrompt(t: String, v: String) { if (v.isBlank() || v == TONES[t]) p.edit().remove("tp_$t").apply() else p.edit().putString("tp_$t", v).apply() }
+    var updInterval: String get() = p.getString("upd_int", "weekly")!!; set(v) = p.edit().putString("upd_int", v).apply()
+    var updLast: Long get() = p.getLong("upd_last", 0); set(v) = p.edit().putLong("upd_last", v).apply()
+    var updAvailable: Long get() = p.getLong("upd_av", 0); set(v) = p.edit().putLong("upd_av", v).apply()
+    var updUrl: String get() = p.getString("upd_url", "")!!; set(v) = p.edit().putString("upd_url", v).apply()
     var vibrate: Boolean get() = p.getBoolean("vib", true); set(v) = p.edit().putBoolean("vib", v).apply()
 
     fun key(provider: String): String = (keys.getString(provider, "") ?: "").filter { it.code in 33..126 }

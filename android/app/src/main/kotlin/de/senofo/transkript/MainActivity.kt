@@ -18,6 +18,23 @@ class MainActivity : Activity() {
     private lateinit var toneEdit: EditText
     private lateinit var toneBox: LinearLayout
     private lateinit var toneToggle: Button
+    private lateinit var updStatus: TextView
+    private lateinit var updInstall: Button
+    private fun showUpd(msg: String = "") {
+        val av = s.updAvailable > Updater.current(this)
+        updStatus.text = "Version ${Updater.versionName(this)} (Build ${Updater.current(this)})" + (if (av) "\nNeue Version verfügbar (Build ${s.updAvailable})." else "") + (if (msg.isNotEmpty()) "\n$msg" else "")
+        updInstall.visibility = if (av) android.view.View.VISIBLE else android.view.View.GONE
+    }
+    private fun checkNow() {
+        showUpd("Prüfe …")
+        Thread { val m = try { if (Updater.check(this, s) != null) "" else "Du hast die neueste Version." } catch (e: ProviderError) { "Fehler: ${e.message}" } catch (e: Exception) { "Fehler: ${e.javaClass.simpleName}" }
+            runOnUiThread { showUpd(m) } }.start()
+    }
+    private fun installUpdate() {
+        if (!Updater.canInstall(this)) { toast("Bitte \"Aus dieser Quelle installieren\" erlauben, dann erneut drücken."); Updater.openInstallSettings(this); return }
+        Thread { try { val f = Updater.download(this, s.updUrl) { p -> runOnUiThread { showUpd("Lade … $p %") } }; runOnUiThread { showUpd("Installiere …") }; Updater.install(this, f) }
+            catch (e: ProviderError) { runOnUiThread { showUpd("Fehler: ${e.message}") } } catch (e: Exception) { runOnUiThread { showUpd("Fehler: ${e.javaClass.simpleName}") } } }.start()
+    }
     private var pendingPw = ""
     private var guard = false
 
@@ -73,6 +90,17 @@ class MainActivity : Activity() {
         val tests = KEY_PROVIDERS.map { p -> ui.button("$p testen") { res.text = "teste $p …"; Thread { val t = Providers.test(s, p); runOnUiThread { res.text = t } }.start() } }
         r.addView(ui.card(*keyViews.toTypedArray(), ui.hint("Verschlüsselt auf dem Gerät gespeichert."), *tests.toTypedArray(), res))
 
+        r.addView(ui.section("Updates"))
+        updStatus = TextView(this).apply { textSize = 14f; setTextColor(ui.ink); setPadding(0, ui.dp(4), 0, ui.dp(4)) }
+        updInstall = ui.button("Jetzt installieren", true) { installUpdate() }
+        r.addView(ui.card(updStatus,
+            ui.button("Nach Updates suchen") { checkNow() }, updInstall,
+            ui.label("Automatisch prüfen"),
+            ui.spinner(UPDATE_INTERVALS.values.toList(), UPDATE_INTERVALS.getValue(s.updInterval)) { v -> s.updInterval = UPDATE_INTERVALS.entries.first { it.value == v }.key; Updater.schedule(this, s) },
+            ui.hint("Es wird nur die Versionsnummer abgefragt. Zum Installieren muss Android einmalig \"Aus dieser Quelle installieren\" für diese App erlauben.")))
+        Updater.schedule(this, s)
+        if (Updater.dueNow(s)) Thread { try { Updater.check(this, s) } catch (_: Exception) {}; runOnUiThread { showUpd() } }.start()
+
         r.addView(ui.section("Konto & Statistik"))
         r.addView(ui.card(
             ui.button(if (s.uid.isEmpty()) "Konto: anmelden / registrieren" else "Konto: ${s.email}") { startActivity(Intent(this, AccountActivity::class.java)) },
@@ -125,7 +153,7 @@ class MainActivity : Activity() {
     }
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() { super.onResume(); refresh(); showUpd() }
     override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { refresh() }
 
     private fun refresh() {

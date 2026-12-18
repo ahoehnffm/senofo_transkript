@@ -1,5 +1,8 @@
 # Änderungen
 
+## Android 0.3.0
+- Update-Funktion: "Nach Updates suchen", automatische Prüfung (nie/täglich/wöchentlich/monatlich), Installation per Button. Nur Versionsabfrage gegen das Release `android-latest`.
+
 ## Android 0.2.1
 - Tonfall-Prompt einsehen und ändern (eingeklappt), pro Tonfall speicherbar, Zurücksetzen auf Standard.
 
