@@ -45,6 +45,8 @@ class Config:
     theme: str = "system"                      # system | light | dark
     accent: str = "#4f46e5"
     first_run: bool = True
+    update_interval: str = "weekly"            # never | daily | weekly | monthly
+    update_last_check: float = 0.0
     supabase_url: str = "https://wnulalmkpvrusromhesv.supabase.co"
     supabase_key: str = "sb_publishable_ahpZQ--jp7k5h2W50JIgrw_LfasN7VB"   # öffentlicher Publishable-Key, kein Geheimnis
     account_email: str = ""
@@ -70,7 +72,7 @@ class Config:
         tmp.write_text(json.dumps(asdict(self), indent=2, ensure_ascii=False), "utf-8")
         tmp.replace(path)
 
-ENV = {"elevenlabs": "ELEVENLABS_API_KEY", "mistral": "MISTRAL_API_KEY", "claude": "ANTHROPIC_API_KEY"}
+ENV = {"elevenlabs": "ELEVENLABS_API_KEY", "mistral": "MISTRAL_API_KEY", "claude": "ANTHROPIC_API_KEY", "github": "SENOFO_GITHUB_TOKEN"}
 
 KEYFILE = CONF_DIR / "keys.json"   # nur Ausweich, wenn kein Schlüsselbund läuft (0600)
 
