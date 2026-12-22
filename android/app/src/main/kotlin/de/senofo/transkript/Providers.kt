@@ -56,6 +56,27 @@ object Providers {
         "✓ $provider: OK"
     } catch (e: ProviderError) { "✗ $provider: ${e.message}" } catch (e: Exception) { "✗ $provider: ${e.javaClass.simpleName}" }
 
+    /** Verfügbare Modelle; Mistral/Claude live vom Anbieter, ElevenLabs hat keine Liste für die Erkennung. */
+    fun models(s: Settings, kind: String, provider: String): List<String> {
+        if (provider == "elevenlabs") return listOf("scribe_v2", "scribe_v3")
+        val claude = provider == "claude"
+        val c = URL(if (claude) "https://api.anthropic.com/v1/models?limit=100" else "https://api.mistral.ai/v1/models")
+            .openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15000; c.readTimeout = 30000
+            if (claude) { c.setRequestProperty("x-api-key", needKey(s, provider)); c.setRequestProperty("anthropic-version", "2023-06-01") }
+            else c.setRequestProperty("Authorization", "Bearer ${needKey(s, provider)}")
+            if (c.responseCode >= 400) throw ProviderError("Fehler ${c.responseCode}: " + apiMsg(c.errorStream?.bufferedReader()?.readText() ?: ""))
+            val data = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("data")
+            val ids = (0 until data.length()).map { data.getJSONObject(it).getString("id") }
+            return when {
+                claude -> ids
+                kind == "asr" -> ids.filter { it.startsWith("voxtral-mini") && "tts" !in it && "realtime" !in it }
+                else -> ids.filter { id -> listOf("voxtral", "embed", "ocr", "moderation", "tts").none { it in id } }
+            }.distinct().sorted()
+        } finally { c.disconnect() }
+    }
+
     private fun needKey(s: Settings, p: String): String =
         s.key(p).ifEmpty { throw ProviderError("Kein API-Key für $p hinterlegt.") }
 
@@ -63,14 +84,14 @@ object Providers {
         val lang = s.language
         return when (s.asr) {
             "mistral" -> {
-                val f = mutableMapOf("model" to "voxtral-mini-latest")
+                val f = mutableMapOf("model" to s.model("asr", "mistral"))
                 if (lang.isNotEmpty()) f["language"] = lang
                 val (ct, body) = multipart(f, "a.wav", wav)
                 JSONObject(send("https://api.mistral.ai/v1/audio/transcriptions",
                     mapOf("Authorization" to "Bearer ${needKey(s, "mistral")}"), ct, body)).optString("text").trim()
             }
             else -> {
-                val f = mutableMapOf("model_id" to "scribe_v1")
+                val f = mutableMapOf("model_id" to s.model("asr", "elevenlabs"))
                 if (lang.isNotEmpty()) f["language_code"] = mapOf("de" to "deu", "en" to "eng")[lang] ?: lang
                 val (ct, body) = multipart(f, "a.wav", wav)
                 JSONObject(send("https://api.elevenlabs.io/v1/speech-to-text",
@@ -97,7 +118,7 @@ object Providers {
         val json = "application/json"
         return when (provider) {
             "mistral" -> {
-                val body = JSONObject().put("model", "mistral-small-latest").put("temperature", 0.2)
+                val body = JSONObject().put("model", s.model("pol", "mistral")).put("temperature", 0.2)
                     .put("messages", org.json.JSONArray()
                         .put(JSONObject().put("role", "system").put("content", prompt(s)))
                         .put(JSONObject().put("role", "user").put("content", text)))
@@ -106,7 +127,7 @@ object Providers {
                     .getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
             }
             "claude" -> {
-                val body = JSONObject().put("model", "claude-haiku-5-5").put("max_tokens", 2048).put("system", prompt(s))
+                val body = JSONObject().put("model", s.model("pol", "claude")).put("max_tokens", 2048).put("system", prompt(s))
                     .put("messages", org.json.JSONArray().put(JSONObject().put("role", "user").put("content", text)))
                 val j = JSONObject(send("https://api.anthropic.com/v1/messages",
                     mapOf("x-api-key" to needKey(s, "claude"), "accept" to "application/json", "anthropic-version" to "2023-06-01"), json,

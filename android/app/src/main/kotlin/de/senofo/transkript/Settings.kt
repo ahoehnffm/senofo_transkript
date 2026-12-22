@@ -16,6 +16,9 @@ val TONES = linkedMapOf(
 val ASR_PROVIDERS = listOf("elevenlabs", "mistral")
 val POLISH_PROVIDERS = listOf("none", "mistral", "claude")
 val KEY_PROVIDERS = listOf("elevenlabs", "mistral", "claude")
+/** Standard-Modell je Funktion ("asr" / "pol") und Anbieter. */
+val DEFAULT_MODELS = mapOf("asr_elevenlabs" to "scribe_v2", "asr_mistral" to "voxtral-mini-latest",
+    "pol_mistral" to "mistral-small-latest", "pol_claude" to "claude-haiku-5-5")
 
 /** Einstellungen (SharedPreferences) + API-Keys (verschlüsselt, Android Keystore). */
 class Settings(val ctx: Context) {
@@ -34,6 +37,11 @@ class Settings(val ctx: Context) {
     var posY: Int get() = p.getInt("y", 400); set(v) = p.edit().putInt("y", v).apply()
     var asr: String get() = p.getString("asr", "elevenlabs")!!; set(v) = p.edit().putString("asr", v).apply()
     var polish: String get() = p.getString("polish", "mistral")!!; set(v) = p.edit().putString("polish", v).apply()
+    fun model(kind: String, provider: String): String {
+        val k = "${kind}_$provider"
+        return p.getString("m_$k", "")!!.trim().ifEmpty { DEFAULT_MODELS[k] ?: "" }
+    }
+    fun setModel(kind: String, provider: String, v: String) = p.edit().putString("m_${kind}_$provider", v.trim()).apply()
     var tone: String get() = p.getString("tone", "neutral")!!; set(v) = p.edit().putString("tone", v).apply()
     var language: String get() = p.getString("lang", "de")!!; set(v) = p.edit().putString("lang", v).apply()
     var dictionary: String get() = p.getString("dict", "")!!; set(v) = p.edit().putString("dict", v).apply()

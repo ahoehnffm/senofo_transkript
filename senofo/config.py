@@ -34,7 +34,7 @@ class Config:
     polish_models: dict = field(default_factory=lambda: {
         "mistral": "mistral-small-latest", "claude": "claude-haiku-5-5"})
     asr_models: dict = field(default_factory=lambda: {
-        "elevenlabs": "scribe_v1", "mistral": "voxtral-mini-latest"})
+        "elevenlabs": "scribe_v2", "mistral": "voxtral-mini-latest"})
     tone: str = "neutral"
     tones: dict = field(default_factory=lambda: dict(DEFAULT_TONES))
     tones_meta: dict = field(default_factory=dict)   # Sync-Zustand je Tonfall (siehe tonesync.py)

@@ -114,10 +114,12 @@ class MainActivity : Activity() {
             ui.colorRow("Farbe bei Erfolg", s.colorDone) { s.colorDone = it },
             ui.switchRow("Vibration", s.vibrate) { s.vibrate = it }))
 
+        val asrModel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val polModel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pg[2].addView(ui.section("Erkennung & Politur"))
         pg[2].addView(ui.card(
-            ui.label("Spracherkennung"), ui.spinner(ASR_PROVIDERS, s.asr) { s.asr = it },
-            ui.label("Textpolitur (KI)"), ui.spinner(POLISH_PROVIDERS, s.polish) { s.polish = it },
+            ui.label("Spracherkennung"), ui.spinner(ASR_PROVIDERS, s.asr) { s.asr = it; showModel(asrModel, "asr", it) }, asrModel,
+            ui.label("Textpolitur (KI)"), ui.spinner(POLISH_PROVIDERS, s.polish) { s.polish = it; showModel(polModel, "pol", it) }, polModel,
             ui.label("Sprache (de, en … leer = automatisch)"), ui.edit("de", s.language) { s.language = it.trim() }))
 
         pg[3].addView(ui.section("Tonfall"))
@@ -168,6 +170,27 @@ class MainActivity : Activity() {
         }
         pg[5].addView(ui.card(*diagViews.toTypedArray()))
         selectTab(s.p.getInt("tab", 0).coerceIn(0, tabNames.size - 1))
+    }
+
+    /** Modellfeld + Auswahlliste für den gewählten Anbieter. */
+    private fun showModel(box: LinearLayout, kind: String, provider: String) {
+        box.removeAllViews()
+        if (provider == "none") return
+        val et = ui.edit(DEFAULT_MODELS["${kind}_$provider"] ?: "", s.model(kind, provider)) { s.setModel(kind, provider, it) }
+        box.addView(ui.label("Modell ($provider)")); box.addView(et)
+        box.addView(ui.button("Modell auswählen") {
+            toast("Lade Modelle …")
+            Thread {
+                val r = runCatching { Providers.models(s, kind, provider) }
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    val list = r.getOrNull()
+                    if (list.isNullOrEmpty()) toast(r.exceptionOrNull()?.let { (it as? ProviderError)?.message ?: it.javaClass.simpleName } ?: "Keine Modelle gefunden.")
+                    else android.app.AlertDialog.Builder(this).setTitle("Modell ($provider)")
+                        .setItems(list.toTypedArray()) { _, i -> et.setText(list[i]) }.setNegativeButton("Abbrechen", null).show()
+                }
+            }.start()
+        })
     }
 
     private fun askPass(then: (String) -> Unit) {
