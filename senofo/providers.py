@@ -75,8 +75,8 @@ class LocalWhisper:
 
 class ElevenLabsSTT:
     name = "elevenlabs"
-    def __init__(self, model="scribe_v1"):
-        self.model = model
+    def __init__(self, model="scribe_v2"):
+        self.model = "scribe_v2" if model == "scribe_v1" else model
     def transcribe(self, audio, language="de", hint=""):
         key = _need_key("elevenlabs")
         data = {"model_id": self.model}
@@ -143,7 +143,7 @@ class ClaudePolisher:
 def make_transcriber(cfg, name=None):
     name = name or cfg.asr_provider
     if name == "elevenlabs":
-        return ElevenLabsSTT(cfg.asr_models.get("elevenlabs", "scribe_v1"))
+        return ElevenLabsSTT(cfg.asr_models.get("elevenlabs", "scribe_v2"))
     if name == "mistral":
         return MistralSTT(cfg.asr_models.get("mistral", "voxtral-mini-latest"))
     return LocalWhisper(cfg.whisper_model, cfg.whisper_compute, cfg.model_idle_s)

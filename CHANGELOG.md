@@ -1,5 +1,9 @@
 # Änderungen
 
+## Android 0.7.0 / Desktop 0.7.2
+- Android: KI-Modell für Erkennung und Textpolitur wählbar (Tab Anbieter, Feld oder Liste).
+- ElevenLabs: scribe_v1 (abgeschaltet) durch scribe_v2 ersetzt.
+
 ## Android 0.6.1 / Desktop 0.7.1
 - Fix Wörterbuch-Sync: Ein beim Sync neu geladenes Wörterbuch wurde vom noch offenen (veralteten) Eingabefeld bzw. Einstellungsdialog überschrieben und löschte dadurch Wörter. Android zeigt gesyncte Wörter jetzt sofort an und schreibt nur bei echter Eingabe; Desktop speichert nur echte Änderungen.
 
