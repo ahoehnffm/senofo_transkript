@@ -17,11 +17,37 @@ class MainActivity : Activity() {
     private lateinit var iconSwitch: Switch
     private lateinit var toneEdit: EditText
     private lateinit var toneBox: LinearLayout
-    private lateinit var toneReset: Button
+    private lateinit var toneReset: TextView
+    private lateinit var toneSave: Button
+    private var toneShown = ""
+    private fun toneDirty() = toneShown.isNotEmpty() && toneEdit.text.toString() != s.tonePrompt(toneShown)
+    private fun updateToneSave() { toneSave.isEnabled = toneDirty(); toneSave.alpha = if (toneSave.isEnabled) 1f else 0.4f }
+    private fun showTone(t: String) {
+        if (t != toneShown && toneDirty()) toast("Nicht gespeicherte Prompt-Änderung verworfen.")
+        else if (t == toneShown && toneDirty()) return
+        toneShown = t; toneEdit.setText(s.tonePrompt(t))
+        toneReset.visibility = if (s.isCustom(t)) android.view.View.GONE else android.view.View.VISIBLE
+        updateToneSave()
+    }
+    private fun confirm(title: String, msg: String, ok: String, then: () -> Unit) {
+        android.app.AlertDialog.Builder(this).setTitle(title).setMessage(msg)
+            .setPositiveButton(ok) { _, _ -> then() }.setNegativeButton("Abbrechen", null).show()
+    }
+    private fun saveTonePrompt() {
+        val t = toneShown; val v = toneEdit.text.toString()
+        if (v.isBlank()) { toast("Der Prompt darf nicht leer sein."); return }
+        confirm("Prompt ändern?", "Du änderst den Prompt für \"$t\". Das verändert, wie die KI deine Texte formuliert.", "Änderung speichern") {
+            s.setTonePrompt(t, v); toneEdit.setText(s.tonePrompt(t)); updateToneSave(); syncTonesBg(false); toast("Prompt gespeichert.") }
+    }
+    private fun resetTonePrompt() {
+        val t = toneShown
+        confirm("Auf Standard zurücksetzen?", "Dein angepasster Prompt für \"$t\" geht dabei verloren.", "Zurücksetzen") {
+            s.setTonePrompt(t, ""); toneEdit.setText(s.tonePrompt(t)); updateToneSave(); syncTonesBg(false) }
+    }
     private lateinit var toneDel: Button
     private lateinit var toneActions: LinearLayout
     private fun deleteTone() {
-        if (!s.isCustom(s.tone)) { toast("Mitgelieferte Tonfälle lassen sich nur zurücksetzen (Prompt bearbeiten → Auf Standard zurücksetzen)."); return }
+        if (!s.isCustom(s.tone)) { toast("Mitgelieferte Tonfälle lassen sich nur zurücksetzen (Prompt bearbeiten → ganz unten)."); return }
         android.app.AlertDialog.Builder(this).setTitle("Tonfall \"${s.tone}\" löschen?")
             .setPositiveButton("Löschen") { _, _ -> s.deleteCustomTone(s.tone); recreate() }.setNegativeButton("Abbrechen", null).show()
     }
@@ -75,13 +101,16 @@ class MainActivity : Activity() {
         pg.forEach { r.addView(it) }
 
         // Tonfall-Prompt (eingeklappt)
-        toneEdit = ui.edit("Prompt für diesen Tonfall", s.tonePrompt(s.tone)) { s.setTonePrompt(s.tone, it) }.apply { setSingleLine(false); minLines = 3; gravity = android.view.Gravity.TOP }
+        toneEdit = ui.edit("Prompt für diesen Tonfall", s.tonePrompt(s.tone)) { if (toneShown.isNotEmpty()) updateToneSave() }.apply { setSingleLine(false); minLines = 3; gravity = android.view.Gravity.TOP }
+        toneSave = ui.button("Änderung speichern", true) { saveTonePrompt() }
+        // Zurücksetzen bewusst als kleiner, abgesetzter Textlink (kein Button) mit Rückfrage
+        toneReset = TextView(this).apply { text = "Auf Standard zurücksetzen"; textSize = 13f; setTextColor(ui.sub)
+            paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG; setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(4))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(32); gravity = android.view.Gravity.END }
+            setOnClickListener { resetTonePrompt() } }
         toneBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE
-            addView(toneEdit)
-            toneReset = ui.button(if (s.isCustom(s.tone)) "Diesen Tonfall löschen" else "Auf Standard zurücksetzen") {
-                if (s.isCustom(s.tone)) deleteTone() else { s.setTonePrompt(s.tone, ""); toneEdit.setText(s.tonePrompt(s.tone)) } }
-            addView(toneReset)
-            }
+            addView(toneEdit); addView(toneSave); addView(toneReset) }
+        showTone(s.tone)
         toneToggle = ui.button("Prompt bearbeiten ▾") {
             val open = toneBox.visibility != android.view.View.VISIBLE
             toneBox.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
@@ -124,7 +153,7 @@ class MainActivity : Activity() {
 
         pg[3].addView(ui.section("Tonfall"))
         pg[3].addView(ui.card(
-            ui.label("Tonfall"), ui.spinner(s.allTones(), s.tone) { s.tone = it; toneEdit.setText(s.tonePrompt(it)); toneReset.text = if (s.isCustom(it)) "Diesen Tonfall löschen" else "Auf Standard zurücksetzen"; toneDel.alpha = if (s.isCustom(it)) 1f else 0.4f },
+            ui.label("Tonfall"), ui.spinner(s.allTones(), s.tone) { s.tone = it; showTone(it); toneDel.alpha = if (s.isCustom(it)) 1f else 0.4f },
             toneActions, toneToggle, toneBox))
         pg[3].addView(ui.section("Wörterbuch"))
         pg[3].addView(ui.card(

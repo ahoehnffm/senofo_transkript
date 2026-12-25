@@ -72,7 +72,12 @@ def test_ui_smoke(tmp_path, monkeypatch):
     from senofo.overlay import Overlay
     app = QApplication.instance() or QApplication([])
     c = Config(); theme.apply(app, c)
+    from PySide6.QtWidgets import QMessageBox
+    asked = []; monkeypatch.setattr(QMessageBox, "exec", lambda box: asked.append(box.text()))
     d = SettingsDialog(c); d.tone_text.setPlainText("Neu"); d._save()
+    assert asked and c.tones[c.tone] != "Neu"      # Warnung nicht bestätigt: nichts gespeichert
+    monkeypatch.setattr(SettingsDialog, "_confirm_prompts", lambda self: True)
+    d._save()
     c2 = Config(); assert c.tones[c.tone] == "Neu"
     o = Overlay(); o.show_state("recording", "x"); o.set_level(.3); o._tick(); o.grab(); o.show_state("processing", "y"); o.grab()
 

@@ -1,5 +1,9 @@
 # Änderungen
 
+## Android 0.7.1 / Desktop 0.7.3
+- Warnung, bevor ein geänderter Tonfall-Prompt gespeichert wird.
+- Android: Prompt wird erst per "Änderung speichern" übernommen; "Auf Standard zurücksetzen" ist ein abgesetzter Textlink mit Rückfrage.
+
 ## Android 0.7.0 / Desktop 0.7.2
 - Android: KI-Modell für Erkennung und Textpolitur wählbar (Tab Anbieter, Feld oder Liste).
 - ElevenLabs: scribe_v1 (abgeschaltet) durch scribe_v2 ersetzt.
