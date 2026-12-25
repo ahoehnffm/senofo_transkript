@@ -2,7 +2,7 @@
 import threading
 from PySide6.QtCore import Qt, Signal, QObject
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QTabWidget, QWidget, QFrame, QLabel,
-    QLineEdit, QComboBox, QCheckBox, QPushButton, QScrollArea, QPlainTextEdit, QListWidget, QFormLayout, QSpinBox, QApplication)
+    QLineEdit, QComboBox, QCheckBox, QPushButton, QScrollArea, QPlainTextEdit, QListWidget, QFormLayout, QSpinBox, QApplication, QMessageBox)
 from . import config as C, history, providers
 from .audio import list_mics
 
@@ -117,7 +117,7 @@ class SettingsDialog(QDialog):
 
     def _tones(self):
         c, l = card("Tonfälle", "Wähle den aktiven Tonfall oder lege eigene an. Mitgelieferte Tonfälle lassen sich anpassen und zurücksetzen, eigene umbenennen und löschen.")
-        self._tones_work = dict(self.cfg.tones); self._tones_orig = dict(self.cfg.tones); self._shown = self.cfg.tone if self.cfg.tone in self._tones_work else next(iter(self._tones_work), "")
+        self._tones_work = dict(self.cfg.tones); self._tones_orig = dict(self.cfg.tones); self._tone_src = {n: n for n in self._tones_orig}; self._shown = self.cfg.tone if self.cfg.tone in self._tones_work else next(iter(self._tones_work), "")
         self.tone_cur = QComboBox(); self._fill_tones()
         self.tone_cur.currentIndexChanged.connect(self._tone_switch)
         self.tone_name = QLineEdit(self._shown)
@@ -158,6 +158,8 @@ class SettingsDialog(QDialog):
         text = self.tone_text.toPlainText()
         if new and new != k and new not in self._tones_work:
             self._tones_work = {(new if n == k else n): (text if n == k else v) for n, v in self._tones_work.items()}
+            if k in self._tone_src:
+                self._tone_src[new] = self._tone_src.pop(k)
             self._shown = new
         else:
             self._tones_work[k] = text
@@ -181,9 +183,23 @@ class SettingsDialog(QDialog):
         if k in C.DEFAULT_TONES:
             self._tones_work[k] = C.DEFAULT_TONES[k]
         else:
-            self._tones_work.pop(k, None)
+            self._tones_work.pop(k, None); self._tone_src.pop(k, None)
             self._shown = next(iter(self._tones_work), "neutral")
         self._fill_tones(); self._tone_refresh()
+
+    def _confirm_prompts(self):
+        """Warnt, bevor geänderte Tonfall-Prompts gespeichert werden."""
+        changed = [n for n, p in self._tones_work.items()
+                   if self._tone_src.get(n) in self._tones_orig and self._tones_orig[self._tone_src[n]] != p]
+        if not changed:
+            return True
+        box = QMessageBox(QMessageBox.Warning, "Prompt geändert",
+                          "Du hast den Prompt für folgende Tonfälle geändert: " + ", ".join(changed) +
+                          "\n\nDas verändert, wie die KI deine Texte formuliert. Wirklich speichern?", parent=self)
+        yes = box.addButton("Änderung speichern", QMessageBox.AcceptRole)
+        no = box.addButton("Abbrechen", QMessageBox.RejectRole)
+        box.setDefaultButton(no); box.exec()
+        return box.clickedButton() is yes
 
     def _dict(self):
         c, l = card("Eigenes Wörterbuch", "Ein Begriff pro Zeile (Namen, Fachwörter). Hilft Erkennung und KI. Mit Konto auf allen Geräten gleich.")
@@ -217,6 +233,9 @@ class SettingsDialog(QDialog):
         C.delete_key(p); self.key_edits[p].setPlaceholderText("Key eintragen"); self.key_status[p].setText("Gelöscht")
 
     def _save(self):
+        self._tone_commit()
+        if not self._confirm_prompts():
+            return
         c = self.cfg
         c.hotkey, c.hotkey_raw, c.hotkey_tone = self.hk.text().strip(), self.hk_raw.text().strip(), self.hk_tone.text().strip()
         c.hotkey_mode = self.mode.currentData(); c.mic = self.mic.currentData()
@@ -227,7 +246,6 @@ class SettingsDialog(QDialog):
         c.polish_provider = self.pol.currentData(); c.local_only = self.local_only.isChecked()
         c.polish_models = {"mistral": self.pmodel_m.text().strip() or "mistral-small-latest",
                            "claude": self.pmodel_c.text().strip() or "claude-haiku-5-5"}
-        self._tone_commit()
         from . import tonesync
         tonesync.apply_edit(c, self._tones_orig, self._tones_work or dict(C.DEFAULT_TONES))
         c.tone = self._shown if self._shown in c.tones else next(iter(c.tones))
